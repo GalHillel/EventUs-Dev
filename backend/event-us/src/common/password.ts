@@ -11,6 +11,13 @@ export async function hashPassword(password: string): Promise<string> {
   return `${salt.toString('hex')}:${key.toString('hex')}`;
 }
 
+/** The time of one check, for an email that has no account. Without it a fast answer would reveal that. */
+const nobody = hashPassword(randomBytes(16).toString('hex'));
+export const verifyNobody = async (password: string): Promise<false> => {
+  await verifyPassword(password, await nobody);
+  return false;
+};
+
 export async function verifyPassword(password: string, stored: string): Promise<boolean> {
   const [salt, key] = stored.split(':').map((part) => Buffer.from(part, 'hex'));
   if (!salt?.length || key?.length !== KEY_LENGTH) {

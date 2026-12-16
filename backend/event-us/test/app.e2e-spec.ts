@@ -126,6 +126,18 @@ describe('EventUs API', () => {
       await login({ ...credentials, password: 'another-password' }).expect(200);
     });
 
+    it('rejects null instead of treating it as a missing field', async () => {
+      const edit = (path: string, body: object) => call('patch', path, organizer).send(body);
+      for (const field of ['name', 'email', 'password', 'bio', 'profile_pic']) {
+        await edit(`/users/${organizer.id}/edit`, { [field]: null }).expect(400);
+      }
+      const id = await createEvent();
+      for (const field of ['name', 'date', 'location']) {
+        await edit(`/events/${id}/edit`, { [field]: null }).expect(400);
+      }
+      await login(credentials).expect(200);
+    });
+
     it('ignores fields a client must not set', async () => {
       await call('patch', `/users/${guest.id}/edit`, guest).send({ bio: 'Hi', user_type: 'Organizer' }).expect(204);
       const profile = await call('get', `/users/${guest.id}/profile`, guest).expect(200);

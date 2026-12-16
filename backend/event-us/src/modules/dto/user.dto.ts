@@ -1,6 +1,6 @@
 import { ApiProperty, OmitType, PartialType } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsEmail, IsIn, IsMongoId, IsOptional, IsString, Length, MaxLength } from 'class-validator';
+import { IsEmail, IsIn, IsMongoId, IsString, Length, MaxLength, ValidateIf } from 'class-validator';
 
 import { USER_TYPES, UserType } from '../../common/auth';
 
@@ -46,21 +46,24 @@ export class LoginUserDto {
   readonly user_type: UserType;
 }
 
-export class EditUserDto extends PartialType(OmitType(CreateUserDto, ['user_type'])) {
+/** A missing field stays as it is. null is not "missing": it would skip the checks and overwrite the value. */
+const isSent = (_: object, value: unknown) => value !== undefined;
+
+export class EditUserDto extends PartialType(OmitType(CreateUserDto, ['user_type']), { skipNullProperties: false }) {
   @ApiProperty({ required: false, description: 'Required together with a new password' })
-  @IsOptional()
+  @ValidateIf(isSent)
   @IsString()
   @MaxLength(72)
   readonly oldPassword?: string;
 
   @ApiProperty({ required: false })
-  @IsOptional()
+  @ValidateIf(isSent)
   @IsString()
   @MaxLength(300, { message: 'The bio can have up to 300 characters' })
   readonly bio?: string;
 
   @ApiProperty({ required: false, description: 'Id that POST /profilepics returned' })
-  @IsOptional()
+  @ValidateIf(isSent)
   @IsMongoId()
   readonly profile_pic?: string;
 }

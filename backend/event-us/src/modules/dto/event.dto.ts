@@ -47,7 +47,9 @@ export class CreateEventDto {
   readonly isPrivate?: boolean;
 }
 
-export class EditEventDto extends PartialType(OmitType(CreateEventDto, ['isPrivate'])) {}
+export class EditEventDto extends PartialType(OmitType(CreateEventDto, ['isPrivate']), {
+  skipNullProperties: false,
+}) {}
 
 export class SearchEventDto {
   @ApiProperty({ required: false, example: 'jazz', description: 'Part of a name or a location' })

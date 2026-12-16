@@ -5,8 +5,8 @@ import android.os.Looper;
 import android.util.Log;
 
 import androidx.annotation.Nullable;
-import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleOwner;
+import androidx.lifecycle.MutableLiveData;
 
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
@@ -22,7 +22,7 @@ public final class Async {
     }
 
     /**
-     * @param owner     the screen that waits. If it was destroyed, the result is dropped. A ViewModel passes null.
+     * @param owner     the screen that waits. The result reaches it only while it is visible. A ViewModel passes null.
      * @param onFailure receives a message that can be shown to the user
      */
     public static <T> void run(@Nullable LifecycleOwner owner, Callable<T> call, Consumer<T> onSuccess, Consumer<String> onFailure) {
@@ -37,8 +37,11 @@ public final class Async {
             }
             Runnable deliver = finish;
             MAIN.post(() -> {
-                if (owner == null || owner.getLifecycle().getCurrentState() != Lifecycle.State.DESTROYED) {
+                if (owner == null) {
                     deliver.run();
+                } else {
+                    // LiveData waits while the screen is in the background and forgets a screen that was destroyed.
+                    new MutableLiveData<>(deliver).observe(owner, Runnable::run);
                 }
             });
         });

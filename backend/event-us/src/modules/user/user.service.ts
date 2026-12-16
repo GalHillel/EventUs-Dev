@@ -3,7 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 
 import { escapeRegex } from '../../common/escape-regex';
-import { hashPassword, verifyPassword } from '../../common/password';
+import { hashPassword, verifyNobody, verifyPassword } from '../../common/password';
 import { CreateUserDto, EditUserDto, LoginUserDto } from '../dto/user.dto';
 import { User, UserDocument, loggedInUserFields, userDisplayFields } from './user.model';
 
@@ -19,13 +19,14 @@ export class UserService {
     return this.getUser(user.id, loggedInUserFields);
   }
 
-  /** The same answer for an unknown email and a wrong password, so it does not reveal who has an account. */
+  /** The same answer, after the same work, for an unknown email and for a wrong password. */
   async loginUser(dto: LoginUserDto): Promise<UserDocument> {
     const user = await this.userModel
       .findOne({ email: dto.email, user_type: dto.user_type })
       .select('+password')
       .exec();
-    if (!user || !(await verifyPassword(dto.password, user.password))) {
+    const valid = user ? await verifyPassword(dto.password, user.password) : await verifyNobody(dto.password);
+    if (!valid) {
       throw new ForbiddenException('Wrong email or password');
     }
     return this.getUser(user.id, loggedInUserFields);

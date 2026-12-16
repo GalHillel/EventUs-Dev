@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    name: API
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend/event-us
+    services:
+      mongo:
+        image: mongo:7.0
+        ports: ['27017:27017']
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ ping: 1 })'"
+          --health-interval 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/event-us/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test
+      - run: npm run test:e2e
+      - run: npm audit --omit=dev --audit-level=high
+
+  android:
+    name: Android
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - run: sh ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --console=plain
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eventus-debug-apk
+          path: frontend/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+
+  compose:
+    name: Quick start
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build --detach --wait
+      - name: Log in with a demo account and search
+        run: |
+          token=$(curl -sf --retry 10 --retry-delay 2 --retry-all-errors -H 'Content-Type: application/json' \
+            -d '{"email":"adam@example.com","password":"eventus-demo","user_type":"Participant"}' \
+            http://localhost:3000/users/login | jq -r .token)
+          curl -sf -H "Authorization: Bearer $token" 'http://localhost:3000/events/search?q=jazz' | jq -e '.[0].name == "Rooftop Jazz Night"'
+
+  infrastructure:
+    name: Infrastructure
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform fmt -check && terraform init -backend=false && terraform validate
+        working-directory: infra/terraform
+      - run: shellcheck --severity=warning eventus.sh infra/healer/rollback.sh
+      - run: python3 -m py_compile infra/healer/healer.py
