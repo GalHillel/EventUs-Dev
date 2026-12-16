@@ -132,7 +132,7 @@ describe('EventUs API', () => {
         await edit(`/users/${organizer.id}/edit`, { [field]: null }).expect(400);
       }
       const id = await createEvent();
-      for (const field of ['name', 'date', 'location']) {
+      for (const field of ['name', 'date', 'location', 'description']) {
         await edit(`/events/${id}/edit`, { [field]: null }).expect(400);
       }
       await login(credentials).expect(200);
@@ -261,13 +261,19 @@ describe('EventUs API', () => {
     const inbox = async (as: Account) => (await call('get', `/users/${as.id}/messageField`, as)).body.messages;
 
     it('delivers a message, marks it as read and removes it', async () => {
-      const body = { receiver_ids: [guest.id], title: 'Doors', content: 'Open at 19:30', sender_id: other.id };
+      const body = {
+        receiver_ids: [guest.id, rival.id],
+        title: 'Doors',
+        content: 'Open at 19:30',
+        sender_id: other.id,
+      };
       const { _id } = (await call('post', '/messages', organizer).send(body).expect(201)).body;
       expect(await inbox(guest)).toEqual({ [_id]: false });
 
       await call('get', `/messages/${_id}/info`, other).expect(404);
       const message = (await call('get', `/messages/${_id}/info`, guest).expect(200)).body;
       expect(message.sender_id[0]).toMatchObject({ _id: organizer.id, name: 'Maya' });
+      expect(message.receiver_ids).toEqual([guest.id]);
       expect(await inbox(guest)).toEqual({ [_id]: true });
 
       await call('patch', `/users/${guest.id}/removeMessage`, guest).send({ _id }).expect(204);

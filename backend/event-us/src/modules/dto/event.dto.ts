@@ -12,6 +12,7 @@ import {
   MaxLength,
   Min,
   MinDate,
+  ValidateIf,
 } from 'class-validator';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
@@ -36,7 +37,7 @@ export class CreateEventDto {
   readonly location: string;
 
   @ApiProperty({ required: false })
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @IsString()
   @MaxLength(2000, { message: 'The description can have up to 2000 characters' })
   readonly description?: string;

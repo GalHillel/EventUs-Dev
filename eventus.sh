@@ -22,6 +22,15 @@ usage: ./eventus.sh <command>
 USAGE
 }
 
+# The same commands in a Deep working copy and in a Git one.
+vcs() {
+  if [ -d "${ROOT}/.deep" ]; then (cd "${ROOT}" && deep "$@"); else GIT_EDITOR=true git -C "${ROOT}" "$@"; fi
+}
+
+push_branch() {
+  vcs push origin "$(vcs branch | sed -n 's/^\* //p')"
+}
+
 kb() {
   kubectl -n observability exec -i deployment/kibana -- curl -s -o /dev/stdout -w '\n%{http_code}' "$@"
 }
@@ -40,7 +49,7 @@ cmd_up() {
   ansible-playbook "${become[@]}" -i "${ROOT}/infra/ansible/inventory.ini" "${ROOT}/infra/ansible/site.yml"
 
   local sha
-  sha=$(git -C "${ROOT}" rev-parse --short HEAD)
+  sha=$(vcs log --oneline -n 1 | cut -d" " -f1)
   docker build --build-arg "APP_VERSION=${sha}" -t "${DOCKER_USER}/eventus-api:seed" "${ROOT}/backend/event-us"
   docker push "${DOCKER_USER}/eventus-api:seed"
   docker build -t "${DOCKER_USER}/eventus-healer:1.0.0" "${ROOT}/infra/healer"
@@ -166,15 +175,16 @@ cmd_traffic() {
 cmd_break() {
   local file="${ROOT}/backend/event-us/src/common/platform.ts"
   sed -i "s/^const DEFAULT_ERROR_RATE = .*/const DEFAULT_ERROR_RATE = ${RATE:-0.45};/" "${file}"
-  git -C "${ROOT}" --no-pager diff --unified=1 -- "${file}"
-  git -C "${ROOT}" commit -am "feat: new caching layer for event search"
-  git -C "${ROOT}" push origin "$(git -C "${ROOT}" rev-parse --abbrev-ref HEAD)"
+  vcs diff | cat
+  vcs add "${file}"
+  vcs commit -m "feat: new caching layer for event search"
+  push_branch
   echo "pushed, jenkins picks it up within two minutes"
 }
 
 cmd_reset() {
-  git -C "${ROOT}" revert --no-edit HEAD
-  git -C "${ROOT}" push origin "$(git -C "${ROOT}" rev-parse --abbrev-ref HEAD)"
+  vcs revert HEAD
+  push_branch
   kubectl -n "${NS}" annotate "deployment/${DEPLOY}" eventus.io/last-rollback- 2>/dev/null || true
   kubectl -n platform delete jobs --all 2>/dev/null || true
   echo "reverted and cleared the cooldown"

@@ -25,10 +25,12 @@ export class MessageController {
   /** Opening a message marks it as read for its receiver. */
   @Get(':id/info')
   async getMessage(@CurrentUser() caller: Caller, @Param('id', ObjectIdPipe) id: string) {
-    const message = await this.messageService.getMessage(id, caller.id);
-    if (message.receiver_ids.includes(caller.id)) {
-      await this.userService.setMessageState([caller.id], id, true);
+    const message = (await this.messageService.getMessage(id, caller.id)).toObject();
+    if (!message.receiver_ids.includes(caller.id)) {
+      return message;
     }
-    return message;
+    await this.userService.setMessageState([caller.id], id, true);
+    // Who else received it is only for the sender.
+    return { ...message, receiver_ids: [caller.id] };
   }
 }
