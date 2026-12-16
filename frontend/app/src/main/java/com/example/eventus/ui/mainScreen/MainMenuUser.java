@@ -1,35 +1,25 @@
 package com.example.eventus.ui.mainScreen;
 
 import android.os.Bundle;
-import android.view.LayoutInflater;
 import android.view.View;
-import android.view.ViewGroup;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
-import androidx.navigation.NavController;
 import androidx.navigation.Navigation;
+
 import com.example.eventus.R;
+import com.example.eventus.databinding.FragmentMainBinding;
 
 public class MainMenuUser extends Fragment {
-
-    public MainMenuUser() {}
-
-    @Override
-    public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
-        return inflater.inflate(R.layout.fragment_main, container, false);
+    public MainMenuUser() {
+        super(R.layout.fragment_main);
     }
 
     @Override
-    public void onViewCreated(View view, Bundle savedInstanceState) {
-        super.onViewCreated(view, savedInstanceState);
-        setupClickListeners(view);
-    }
-
-    private void setupClickListeners(View view) {
-        view.findViewById(R.id.loginRegisterButton).setOnClickListener(v -> navigateToLoginFragment());
-    }
-
-    private void navigateToLoginFragment() {
-        NavController navController = Navigation.findNavController(requireActivity(), R.id.nav_host_fragment);
-        navController.navigate(R.id.action_mainMenuUserFragment_to_loginFragment);
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        FragmentMainBinding binding = FragmentMainBinding.bind(view);
+        binding.loginButton.setOnClickListener(Navigation.createNavigateOnClickListener(R.id.to_login));
+        binding.registerButton.setOnClickListener(Navigation.createNavigateOnClickListener(R.id.to_registration));
     }
 }

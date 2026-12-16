@@ -1,138 +1,179 @@
 package com.example.eventus.ui.screens.UserMainScreen;
 
-import android.app.DatePickerDialog;
-import android.app.TimePickerDialog;
 import android.os.Bundle;
-import android.view.LayoutInflater;
 import android.view.View;
-import android.view.ViewGroup;
-import android.widget.Button;
-import android.widget.CheckBox;
-import android.widget.EditText;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 
 import com.example.eventus.R;
+import com.example.eventus.data.Async;
 import com.example.eventus.data.Database;
 import com.example.eventus.data.model.UserEvent;
-import com.example.eventus.data.model.UserEventDisplay;
+import com.example.eventus.databinding.FragmentCreateEventBinding;
+import com.example.eventus.ui.common.BaseActivity;
+import com.example.eventus.ui.common.Dates;
+import com.example.eventus.ui.common.Fields;
+import com.example.eventus.ui.screens.EventDetails.EventDetailsActivity;
+import com.google.android.material.datepicker.CalendarConstraints;
+import com.google.android.material.datepicker.DateValidatorPointForward;
+import com.google.android.material.datepicker.MaterialDatePicker;
+import com.google.android.material.timepicker.MaterialTimePicker;
+import com.google.android.material.timepicker.TimeFormat;
 
 import java.util.Calendar;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.TimeZone;
 
+/** The form of an event. Without arguments it publishes a new one, with {@link #edit} it changes an existing one. */
 public class CreateEventFragment extends Fragment {
+    private static final String EVENT = "event";
+    private static final String DATE = "date";
 
-    private EditText eventNameEditText;
-    private EditText eventDateEditText;
-    private EditText eventLocationEditText;
-    private EditText eventDescriptionEditText;
-    private CheckBox setPrivateEventCheckbox;
-    private UserMainActivity holder;
-
-    private Calendar calendar;
-
-    public CreateEventFragment(UserMainActivity holder) {
-        this.holder = holder;
-    }
+    private FragmentCreateEventBinding binding;
+    @Nullable
+    private UserEvent edited;
+    @Nullable
+    private Date date;
 
     public CreateEventFragment() {
-        // Required empty public constructor
+        super(R.layout.fragment_create_event);
     }
 
-    @Override
-    public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
-        // Inflate the layout for this fragment
-        return inflater.inflate(R.layout.fragment_create_event, container, false);
+    public static CreateEventFragment edit(UserEvent event) {
+        CreateEventFragment fragment = new CreateEventFragment();
+        Bundle args = new Bundle();
+        args.putSerializable(EVENT, event);
+        fragment.setArguments(args);
+        return fragment;
     }
 
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
-        super.onViewCreated(view, savedInstanceState);
-        eventNameEditText = view.findViewById(R.id.eventNameEditText);
-        eventDateEditText = view.findViewById(R.id.eventDateEditText);
-        eventLocationEditText = view.findViewById(R.id.eventLocationEditText);
-        eventDescriptionEditText = view.findViewById(R.id.eventDescriptionEditText);
-        Button createEventButton = view.findViewById(R.id.createEventButton);
-        setPrivateEventCheckbox = view.findViewById(R.id.setPrivateEventCheckbox);
-
-        calendar = Calendar.getInstance();
-
-        view.findViewById(R.id.pickDateButton).setOnClickListener(this::showDatePickerDialog);
-
-        // Set up click listener for the create event button
-        createEventButton.setOnClickListener(v -> createEvent());
-    }
-
-    private void createEvent() {
-        // Retrieve data from UI fields
-        String eventName = eventNameEditText.getText().toString();
-        String eventDate = eventDateEditText.getText().toString();
-        String eventLocation = eventLocationEditText.getText().toString();
-        String eventDescription = eventDescriptionEditText.getText().toString();
-        boolean isPrivate = setPrivateEventCheckbox.isChecked();
-        try {
-            // Call the Database method to add the event with the correct creator_id
-            UserEvent userEvent = Database.addEvent(this.holder.getUser().get_id(), eventName, eventDate, eventLocation, eventDescription, isPrivate);
-
-            // Display information about the created event using UserEventDisplay
-            displayEventDetails(userEvent);
-            Toast.makeText(requireContext(), "Event created successfully", Toast.LENGTH_SHORT).show();
-        } catch (Exception e) {
-            // Handle the exception, e.g., show an error message
-            Toast.makeText(requireContext(), "Error creating event: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+        binding = FragmentCreateEventBinding.bind(view);
+        edited = getArguments() == null ? null : (UserEvent) getArguments().getSerializable(EVENT);
+        if (edited != null) {
+            binding.title.setVisibility(View.GONE);
+            binding.subtitle.setVisibility(View.GONE);
+            binding.privateRow.setVisibility(View.GONE);
+            binding.saveButton.setText(R.string.save_changes);
+        }
+        if (edited != null && savedInstanceState == null) {
+            binding.eventName.setText(edited.getName());
+            binding.eventLocation.setText(edited.getLocation());
+            binding.eventDescription.setText(edited.getDescription());
+            setDate(edited.getDate());
+        } else if (savedInstanceState != null && savedInstanceState.containsKey(DATE)) {
+            setDate(new Date(savedInstanceState.getLong(DATE)));
         }
 
-        eventNameEditText.setText("");
-        eventDateEditText.setText("");
-        eventLocationEditText.setText("");
-        eventDescriptionEditText.setText("");
+        Fields.clearErrorsOnEdit(binding.eventNameLayout, binding.eventDateLayout, binding.eventLocationLayout);
+        binding.eventDate.setOnClickListener(v -> pickDay());
+        binding.eventDateLayout.setEndIconOnClickListener(v -> pickDay());
+        binding.saveButton.setOnClickListener(v -> save());
     }
 
-    private void displayEventDetails(UserEventDisplay userEventDisplay) {
-        // Example: Displaying event details in a Toast message
-        String message = "Event created:\n" + "Name: " + userEventDisplay.getEventName() + "\n" + "Date: " + userEventDisplay.getDate() + "\n" + "Location: " + userEventDisplay.getLocation();
+    private void setDate(Date newDate) {
+        date = newDate;
+        binding.eventDate.setText(Dates.when(newDate, new Date()));
+    }
 
-        Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show();
-
-
-        if (this.holder.getUserEvents() != null) {
-            this.holder.getUser().getEvents().add(userEventDisplay.getId());
-            this.holder.getUserEvents().add(userEventDisplay);
+    private void pickDay() {
+        Calendar shown = Calendar.getInstance();
+        if (date != null) {
+            shown.setTime(date);
+        } else {
+            shown.add(Calendar.DAY_OF_MONTH, 1);
         }
-
-
-        // You can also perform other actions, such as updating UI elements or navigating to another fragment
+        // The picker works with midnight in UTC, the rest of the app with local time.
+        Calendar utc = Calendar.getInstance(TimeZone.getTimeZone("UTC"));
+        utc.clear();
+        utc.set(shown.get(Calendar.YEAR), shown.get(Calendar.MONTH), shown.get(Calendar.DAY_OF_MONTH));
+        MaterialDatePicker<Long> picker = MaterialDatePicker.Builder.datePicker()
+                .setTitleText(R.string.pick_date)
+                .setSelection(utc.getTimeInMillis())
+                .setCalendarConstraints(new CalendarConstraints.Builder().setValidator(DateValidatorPointForward.now()).build())
+                .build();
+        picker.addOnPositiveButtonClickListener(selection -> {
+            utc.setTimeInMillis(selection);
+            shown.set(utc.get(Calendar.YEAR), utc.get(Calendar.MONTH), utc.get(Calendar.DAY_OF_MONTH));
+            pickTime(shown);
+        });
+        picker.show(getParentFragmentManager(), "day");
     }
 
-    public void showDatePickerDialog(View view) {
-        DatePickerDialog.OnDateSetListener dateSetListener = (datePicker, year, month, day) -> {
-            calendar.set(Calendar.YEAR, year);
-            calendar.set(Calendar.MONTH, month);
-            calendar.set(Calendar.DAY_OF_MONTH, day);
-            timePicker();
-        };
-
-        new DatePickerDialog(requireContext(), dateSetListener, calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH), calendar.get(Calendar.DAY_OF_MONTH)).show();
+    private void pickTime(Calendar day) {
+        MaterialTimePicker picker = new MaterialTimePicker.Builder()
+                .setTitleText(R.string.pick_time)
+                .setTimeFormat(TimeFormat.CLOCK_24H)
+                .setHour(date == null ? 19 : day.get(Calendar.HOUR_OF_DAY))
+                .setMinute(date == null ? 0 : day.get(Calendar.MINUTE))
+                .build();
+        picker.addOnPositiveButtonClickListener(v -> {
+            day.set(Calendar.HOUR_OF_DAY, picker.getHour());
+            day.set(Calendar.MINUTE, picker.getMinute());
+            day.set(Calendar.SECOND, 0);
+            day.set(Calendar.MILLISECOND, 0);
+            setDate(day.getTime());
+        });
+        picker.show(getParentFragmentManager(), "time");
     }
 
-    private void timePicker() {
-        // Launch Time Picker Dialog
-        TimePickerDialog.OnTimeSetListener timePickerDialog = (view, hourOfDay, minute) -> {
-            calendar.set(Calendar.HOUR_OF_DAY, hourOfDay);
-            calendar.set(Calendar.MINUTE, minute);
-            calendar.set(Calendar.SECOND, 0);
-            updateDateEditText();
-        };
-        new TimePickerDialog(requireContext(), timePickerDialog, calendar.get(Calendar.HOUR_OF_DAY), calendar.get(Calendar.MINUTE), true).show();
-
-
+    private void save() {
+        String name = Fields.text(binding.eventName);
+        String location = Fields.text(binding.eventLocation);
+        boolean valid = Fields.check(binding.eventNameLayout, name.length() < 3 ? R.string.name_short_event : null)
+                & Fields.check(binding.eventDateLayout, date == null || !date.after(new Date()) ? R.string.pick_date_error : null)
+                & Fields.check(binding.eventLocationLayout, location.length() < 2 ? R.string.field_required : null);
+        if (!valid) {
+            return;
+        }
+        Map<String, Object> fields = new HashMap<>();
+        fields.put("name", name);
+        fields.put("location", location);
+        fields.put("date", Dates.iso(date));
+        fields.put("description", Fields.text(binding.eventDescription));
+        setBusy(true);
+        if (edited == null) {
+            fields.put("isPrivate", binding.privateSwitch.isChecked());
+            Async.run(getViewLifecycleOwner(), () -> Database.addEvent(fields), this::onPublished, this::onFailed);
+        } else {
+            Async.run(getViewLifecycleOwner(), () -> {
+                Database.editEvent(edited.getId(), fields);
+                return null;
+            }, done -> requireActivity().finish(), this::onFailed);
+        }
     }
 
-    private void updateDateEditText() {
-        eventDateEditText.setText(calendar.getTime().toString());
+    private void onPublished(UserEvent event) {
+        ((UserMainActivity) requireActivity()).openTab(R.id.myevents);
+        EventDetailsActivity.openNew(requireContext(), event.getId());
     }
 
+    private void onFailed(String error) {
+        setBusy(false);
+        ((BaseActivity) requireActivity()).toast(error);
+    }
 
+    private void setBusy(boolean busy) {
+        binding.progress.setVisibility(busy ? View.VISIBLE : View.INVISIBLE);
+        binding.saveButton.setEnabled(!busy);
+    }
+
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle state) {
+        super.onSaveInstanceState(state);
+        if (date != null) {
+            state.putLong(DATE, date.getTime());
+        }
+    }
+
+    @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+        binding = null;
+    }
 }

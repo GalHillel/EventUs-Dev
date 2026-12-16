@@ -1,85 +1,74 @@
 package com.example.eventus.ui.login;
 
-import android.content.Intent;
 import android.os.Bundle;
-import android.view.LayoutInflater;
 import android.view.View;
-import android.view.ViewGroup;
-import android.widget.CheckBox;
-import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
+import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.fragment.NavHostFragment;
 
+import com.example.eventus.BuildConfig;
 import com.example.eventus.R;
-import com.example.eventus.data.Database;
-import com.example.eventus.data.model.LoggedInUser;
+import com.example.eventus.data.model.UserDisplay;
 import com.example.eventus.databinding.FragmentLoginBinding;
-import com.example.eventus.ui.screens.UserMainScreen.UserMainActivity;
+import com.example.eventus.ui.common.Fields;
+import com.example.eventus.ui.mainScreen.MainScreenActivity;
+import com.example.eventus.ui.registration.AccountViewModel;
 
 public class LoginFragment extends Fragment {
-
     private FragmentLoginBinding binding;
+    private AccountViewModel account;
 
-    @Nullable
-    @Override
-    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
-        binding = FragmentLoginBinding.inflate(inflater, container, false);
-        return binding.getRoot();
+    public LoginFragment() {
+        super(R.layout.fragment_login);
     }
 
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
-        super.onViewCreated(view, savedInstanceState);
+        binding = FragmentLoginBinding.bind(view);
+        account = new ViewModelProvider(this).get(AccountViewModel.class);
 
-        TextView loginBtn = binding.login;
-        TextView registerLink = binding.registerLink;
+        Fields.clearErrorsOnEdit(binding.emailLayout, binding.passwordLayout);
+        binding.toolbar.setNavigationOnClickListener(v -> NavHostFragment.findNavController(this).navigateUp());
+        binding.login.setOnClickListener(v -> submit());
+        binding.password.setOnEditorActionListener((field, action, event) -> {
+            submit();
+            return true;
+        });
+        binding.registerLink.setOnClickListener(v ->
+                NavHostFragment.findNavController(this).navigate(R.id.login_to_registration));
 
-        loginBtn.setOnClickListener(v -> loginUser());
+        binding.demo.setVisibility(BuildConfig.DEBUG ? View.VISIBLE : View.GONE);
+        binding.demoParticipant.setOnClickListener(v -> fillDemo("adam@example.com", R.id.roleParticipant));
+        binding.demoOrganizer.setOnClickListener(v -> fillDemo("maya@example.com", R.id.roleOrganizer));
 
-        registerLink.setOnClickListener(v ->
-                NavHostFragment.findNavController(LoginFragment.this)
-                        .navigate(R.id.action_loginFragment_to_registrationFragment));
+        account.result().observe(getViewLifecycleOwner(), result -> {
+            binding.progress.setVisibility(result.isLoading() ? View.VISIBLE : View.INVISIBLE);
+            binding.login.setEnabled(!result.isLoading());
+            binding.passwordLayout.setError(result.error);
+            if (result.data != null) {
+                ((MainScreenActivity) requireActivity()).openApp();
+            }
+        });
     }
 
-    private void loginUser() {
-        String email = binding.email.getText().toString().trim();
-        String password = binding.password.getText().toString().trim();
-        boolean isOrganizer = binding.checkOrganizer.isChecked();
+    private void fillDemo(String email, int role) {
+        binding.role.check(role);
+        binding.email.setText(email);
+        binding.password.setText(BuildConfig.DEMO_PASSWORD);
+        submit();
+    }
 
-        // Default users for testing
-        if (email.isEmpty() && password.isEmpty()) {
-            email = isOrganizer ? "galorganizer@gmail.com" : "galp@gmail.com";
-            password = "galPass";
-        }
-
-        if (email.isEmpty() || password.isEmpty()) {
-            Toast.makeText(requireContext(), "Please fill in all fields", Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        try {
-            // Attempt to login using provided credentials
-            LoggedInUser loggedInUser = Database.userLogin(email, password, isOrganizer ? "Organizer" : "Participant");
-
-            // Clear input fields
-            binding.email.setText("");
-            binding.password.setText("");
-            binding.checkOrganizer.setChecked(false);
-
-            // Display success message
-            Toast.makeText(requireContext(), "Welcome " + loggedInUser.getName(), Toast.LENGTH_SHORT).show();
-
-            // Start UserMainActivity
-            Intent intent = new Intent(requireContext(), UserMainActivity.class);
-            intent.putExtra("user", loggedInUser);
-            startActivity(intent);
-        } catch (Exception e) {
-            // Display error message if login fails
-            Toast.makeText(requireContext(), e.toString(), Toast.LENGTH_SHORT).show();
+    private void submit() {
+        String email = Fields.text(binding.email);
+        String password = binding.password.getText().toString();
+        boolean valid = Fields.check(binding.emailLayout, Fields.emailError(email))
+                & Fields.check(binding.passwordLayout, password.isEmpty() ? R.string.field_required : null);
+        if (valid) {
+            boolean organizer = binding.role.getCheckedButtonId() == R.id.roleOrganizer;
+            account.login(email, password, organizer ? UserDisplay.ORGANIZER : UserDisplay.PARTICIPANT);
         }
     }
 

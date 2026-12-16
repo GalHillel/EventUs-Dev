@@ -1,93 +1,78 @@
 package com.example.eventus.ui.screens.Messages;
 
-import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
-import android.widget.ImageButton;
+
+import androidx.annotation.Nullable;
+
 import com.example.eventus.R;
-import com.example.eventus.data.BaseActivity;
+import com.example.eventus.data.Async;
 import com.example.eventus.data.Database;
-import com.example.eventus.data.ServerSideException;
 import com.example.eventus.data.model.UserDisplay;
 import com.example.eventus.data.model.UserMessage;
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.Set;
+import com.example.eventus.databinding.ActivityUserMessageBinding;
+import com.example.eventus.ui.common.Avatars;
+import com.example.eventus.ui.common.BaseActivity;
+import com.example.eventus.ui.common.Dates;
+import com.example.eventus.ui.screens.Profile.ViewUserProfileActivity;
 
+import java.util.Collections;
+import java.util.Date;
+
+/** One message. Opening it marks it as read on the server. */
 public class MessageActivity extends BaseActivity {
-    private UserDisplay user, sender;
-    private UserMessage message;
+    private static final String MESSAGE_ID = "messageId";
+    private static final String REPLY = "Re: ";
+
+    private ActivityUserMessageBinding binding;
+    private String messageId;
+
+    public static void open(Context context, String messageId) {
+        context.startActivity(new Intent(context, MessageActivity.class).putExtra(MESSAGE_ID, messageId));
+    }
 
     @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_user_message);
+    protected void create(@Nullable Bundle savedInstanceState) {
+        binding = ActivityUserMessageBinding.inflate(getLayoutInflater());
+        setContentView(binding.getRoot());
+        messageId = getIntent().getStringExtra(MESSAGE_ID);
+        binding.toolbar.setNavigationOnClickListener(v -> finish());
+        binding.toolbar.setOnMenuItemClickListener(item -> {
+            delete();
+            return true;
+        });
+        load();
+    }
 
-        Bundle args = getIntent().getExtras();
-        if (args != null) {
-            user = (UserDisplay) args.getSerializable("user");
-            String message_id = args.getString("message_id", "");
+    private void load() {
+        binding.state.showLoading();
+        binding.replyButton.setVisibility(View.GONE);
+        Async.run(this, () -> Database.loadMessage(messageId), this::show, error -> binding.state.showError(error, this::load));
+    }
 
-            try {
-                message = Database.loadMessage(message_id, user.get_id());
-                sender = Database.userDisplay(message.getSender_id());
-            } catch (ServerSideException e) {
-                handleServerSideException(e);
-            } catch (Exception e) {
-                handleOtherException(e);
-            }
+    private void show(UserMessage message) {
+        UserDisplay sender = message.getSender();
+        binding.state.hide();
+        binding.body.setVisibility(View.VISIBLE);
+        binding.title.setText(message.getTitle());
+        binding.senderName.setText(message.getSenderName());
+        binding.date.setText(Dates.when(message.getDate(), new Date()));
+        binding.content.setText(message.getContent());
+        Avatars.show(binding.avatar, message.getSenderName(), sender == null ? "" : sender.getProfile_pic());
+        if (sender != null) {
+            binding.sender.setOnClickListener(v -> ViewUserProfileActivity.open(this, sender.get_id()));
+            binding.replyButton.setVisibility(View.VISIBLE);
+            String title = message.getTitle().startsWith(REPLY) ? message.getTitle() : REPLY + message.getTitle();
+            binding.replyButton.setOnClickListener(v -> CreateMessageActivity.open(this, Collections.singletonList(sender), title));
         }
-
-        MessageFragment messageFragment = new MessageFragment(this, message, sender, user);
-        getSupportFragmentManager().beginTransaction().replace(R.id.fragment_message, messageFragment).commit();
-
-        ImageButton backButton = findViewById(R.id.backButton);
-        backButton.setOnClickListener(this::backButtonClick);
     }
 
-    private void handleServerSideException(ServerSideException e) {
-        Intent res = new Intent();
-        res.putExtra("error", e.getMessage());
-        setResult(e.getReturnCode(), res);
-        finish();
-    }
-
-    private void handleOtherException(Exception e) {
-        Intent res = new Intent();
-        res.putExtra("error", e.getMessage());
-        setResult(Activity.RESULT_CANCELED, res);
-        finish();
-    }
-
-    public void backButtonClick(View view) {
-        success();
-    }
-
-    public UserDisplay getUser() {
-        return user;
-    }
-
-    public UserDisplay getSender() {
-        return sender;
-    }
-
-    public UserMessage getMessage() {
-        return message;
-    }
-
-    public void success() {
-        Intent i = new Intent();
-        Bundle args = new Bundle();
-        args.putString("message_id", message.get_id());
-        args.putSerializable("user", user);
-        i.putExtras(args);
-        setResult(Activity.RESULT_OK, i);
-        finish();
-    }
-
-    @Override
-    public Set<String> getRequiredArgs() {
-        return new HashSet<>(Arrays.asList("user", "message_id"));
+    private void delete() {
+        Async.run(this, () -> {
+            Database.removeMessage(messageId);
+            return true;
+        }, done -> finish(), this::toast);
     }
 }

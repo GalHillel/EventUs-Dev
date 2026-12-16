@@ -1,72 +1,70 @@
 package com.example.eventus.ui.registration;
 
 import android.os.Bundle;
-import android.util.Patterns;
-import android.view.LayoutInflater;
 import android.view.View;
-import android.view.ViewGroup;
-import android.widget.Button;
-import android.widget.EditText;
-import android.widget.RadioButton;
-import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
-import androidx.lifecycle.Observer;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.fragment.NavHostFragment;
 
 import com.example.eventus.R;
+import com.example.eventus.data.model.UserDisplay;
+import com.example.eventus.databinding.FragmentRegistrationBinding;
+import com.example.eventus.ui.common.Fields;
+import com.example.eventus.ui.mainScreen.MainScreenActivity;
 
 public class RegistrationFragment extends Fragment {
+    private FragmentRegistrationBinding binding;
+    private AccountViewModel account;
 
-    private RegistrationViewModel registrationViewModel;
-
-    @Override
-    public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
-        return inflater.inflate(R.layout.fragment_registration, container, false);
+    public RegistrationFragment() {
+        super(R.layout.fragment_registration);
     }
 
     @Override
-    public void onViewCreated(@NonNull View view, Bundle savedInstanceState) {
-        super.onViewCreated(view, savedInstanceState);
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        binding = FragmentRegistrationBinding.bind(view);
+        account = new ViewModelProvider(this).get(AccountViewModel.class);
 
-        registrationViewModel = new ViewModelProvider(this).get(RegistrationViewModel.class);
+        Fields.clearErrorsOnEdit(binding.usernameLayout, binding.emailLayout, binding.passwordLayout, binding.passwordValidationLayout);
+        binding.toolbar.setNavigationOnClickListener(v -> NavHostFragment.findNavController(this).navigateUp());
+        binding.register.setOnClickListener(v -> submit());
+        binding.loginLink.setOnClickListener(v ->
+                NavHostFragment.findNavController(this).navigate(R.id.registration_to_login));
 
-        EditText emailEditText = view.findViewById(R.id.email);
-        EditText passwordEditText = view.findViewById(R.id.password);
-        EditText passwordValidationEditText = view.findViewById(R.id.passwordValidation);
-        EditText usernameEditText = view.findViewById(R.id.username);
-        RadioButton radioOrganizer = view.findViewById(R.id.radioOrganizer);
-        Button registerButton = view.findViewById(R.id.register);
-
-        registerButton.setOnClickListener(v -> {
-            String email = emailEditText.getText().toString().trim();
-            String password = passwordEditText.getText().toString().trim();
-            String passwordValidation = passwordValidationEditText.getText().toString().trim();
-            String username = usernameEditText.getText().toString().trim();
-            String userType = radioOrganizer.isChecked() ? "Organizer" : "Participant";
-
-            registrationViewModel.register(email, password, passwordValidation, username, userType);
-        });
-
-        registrationViewModel.getRegistrationSuccess().observe(getViewLifecycleOwner(), success -> {
-            if (success) {
-                Toast.makeText(requireContext(), "Registration successful!", Toast.LENGTH_SHORT).show();
-                NavHostFragment.findNavController(RegistrationFragment.this).navigate(R.id.action_registrationFragment_to_loginFragment);
-            } else {
-                Toast.makeText(requireContext(), "Registration failed. Please try again later.", Toast.LENGTH_SHORT).show();
+        account.result().observe(getViewLifecycleOwner(), result -> {
+            binding.progress.setVisibility(result.isLoading() ? View.VISIBLE : View.INVISIBLE);
+            binding.register.setEnabled(!result.isLoading());
+            binding.emailLayout.setError(result.error);
+            if (result.error != null) {
+                binding.emailLayout.getParent().requestChildFocus(binding.emailLayout, binding.emailLayout);
+            }
+            if (result.data != null) {
+                ((MainScreenActivity) requireActivity()).openApp();
             }
         });
+    }
 
-        registrationViewModel.getErrorMessage().observe(getViewLifecycleOwner(), errorMessage -> {
-            if (errorMessage != null) {
-                Toast.makeText(requireContext(), errorMessage, Toast.LENGTH_SHORT).show();
-            }
-        });
+    private void submit() {
+        String name = Fields.text(binding.username);
+        String email = Fields.text(binding.email);
+        String password = binding.password.getText().toString();
+        String repeated = binding.passwordValidation.getText().toString();
+        boolean valid = Fields.check(binding.usernameLayout, name.length() < 2 ? R.string.name_short : null)
+                & Fields.check(binding.emailLayout, Fields.emailError(email))
+                & Fields.check(binding.passwordLayout, password.length() < 6 ? R.string.password_short : null)
+                & Fields.check(binding.passwordValidationLayout, password.equals(repeated) ? null : R.string.passwords_differ);
+        if (valid) {
+            boolean organizer = binding.role.getCheckedButtonId() == R.id.roleOrganizer;
+            account.register(name, email, password, organizer ? UserDisplay.ORGANIZER : UserDisplay.PARTICIPANT);
+        }
+    }
 
-        TextView loginLink = view.findViewById(R.id.loginLink);
-        loginLink.setOnClickListener(v -> NavHostFragment.findNavController(RegistrationFragment.this).navigate(R.id.action_registrationFragment_to_loginFragment));
+    @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+        binding = null;
     }
 }

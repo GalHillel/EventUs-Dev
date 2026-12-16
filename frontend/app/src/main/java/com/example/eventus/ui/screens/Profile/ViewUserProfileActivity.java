@@ -1,121 +1,83 @@
 package com.example.eventus.ui.screens.Profile;
 
-
-import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
-import android.widget.Button;
+
+import androidx.annotation.Nullable;
 
 import com.example.eventus.R;
-import com.example.eventus.data.BaseActivity;
+import com.example.eventus.data.Async;
 import com.example.eventus.data.Database;
-import com.example.eventus.data.ServerSideException;
-import com.example.eventus.data.model.LoggedInUser;
-import com.example.eventus.data.model.UserDisplay;
+import com.example.eventus.data.Session;
 import com.example.eventus.data.model.UserEventDisplay;
 import com.example.eventus.data.model.UserProfile;
+import com.example.eventus.databinding.ActivityViewUserProfileBinding;
+import com.example.eventus.ui.common.BaseActivity;
+import com.example.eventus.ui.recycleViews.EventAdapter;
+import com.example.eventus.ui.screens.EventDetails.EventDetailsActivity;
 import com.example.eventus.ui.screens.Messages.CreateMessageActivity;
-import com.example.eventus.ui.screens.UserEvents.ViewEventsActivity;
 
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.Collections;
+import java.util.List;
+import java.util.stream.Collectors;
 
+/** The profile of someone else. For an organizer it also lists the events. */
 public class ViewUserProfileActivity extends BaseActivity {
-    UserProfile profile;
+    private static final String USER_ID = "userId";
 
-    UserEventDisplay[] eventList;
+    private ActivityViewUserProfileBinding binding;
+    private EventAdapter adapter;
 
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_view_user_profile);
-
-
-        this.user = (LoggedInUser) args.getSerializable("user");
-        String _id = args.getString("other_user_id");
-
-        try {
-            this.profile = Database.userProfile(_id);
-        } catch (ServerSideException e) {
-            Intent res = new Intent();
-            res.putExtra("message", e.getMessage());
-            setResult(e.getReturnCode(), res);
-            this.finish();
-            return;
-        } catch (Exception e) {
-            Intent res = new Intent();
-            res.putExtra("message", e.getMessage());
-            setResult(Activity.RESULT_CANCELED, res);
-            this.finish();
-            return;
-        }
-
-
-        backButton = findViewById(R.id.backButton);
-        Button messageButton = findViewById(R.id.sendMessageButton);
-        Button viewPastUserEventsButton = findViewById(R.id.viewPastUserEventsButton);
-        Button viewUpcomingUserEventsButton = findViewById(R.id.viewUpcomingUserEventsButton);
-
-        backButton.setOnClickListener(this::backButtonClick);
-        messageButton.setOnClickListener(this::onSendMessageButtonClick);
-        viewPastUserEventsButton.setOnClickListener(this::onViewPastEventsClick);
-        viewUpcomingUserEventsButton.setOnClickListener(this::onViewUpcomingEventsClick);
-
-        if (!profile.getUser_type().equals("Organizer")) {
-            viewPastUserEventsButton.setVisibility(View.GONE);
-            viewUpcomingUserEventsButton.setVisibility(View.GONE);
-        }
-
-        BaseUserProfileFragment userProfileFragment = new BaseUserProfileFragment(profile);
-        getSupportFragmentManager().beginTransaction().setReorderingAllowed(true).replace(R.id.fragment_base_user_profile, userProfileFragment).commit();
-
+    private static final class Page {
+        UserProfile profile;
+        List<UserEventDisplay> events = Collections.emptyList();
     }
 
-
-    public void backButtonClick(View view) {
-        // Navigate back
-        this.success();
+    public static void open(Context context, String userId) {
+        context.startActivity(new Intent(context, ViewUserProfileActivity.class).putExtra(USER_ID, userId));
     }
 
     @Override
-    public Set<String> getRequiredArgs() {
-        return new HashSet<>(Arrays.asList("user", "other_user_id"));
+    protected void create(@Nullable Bundle savedInstanceState) {
+        binding = ActivityViewUserProfileBinding.inflate(getLayoutInflater());
+        setContentView(binding.getRoot());
+        adapter = new EventAdapter(event -> EventDetailsActivity.open(this, event.getId()));
+        binding.list.setAdapter(adapter);
+        binding.backButton.setOnClickListener(v -> finish());
+        load();
     }
 
-    private void onSendMessageButtonClick(View view) {
-        Bundle args = new Bundle();
-        args.putSerializable("user", this.user);
-        UserDisplay[] others = {this.profile};
-        args.putSerializable("other_users", others);
-
-        //TODO handle activity fail
-        Intent i = new Intent(view.getContext(), CreateMessageActivity.class);
-        i.putExtras(args);
-        startActivity(i);
+    private void load() {
+        String userId = getIntent().getStringExtra(USER_ID);
+        binding.state.showLoading();
+        Async.run(this, () -> {
+            Page page = new Page();
+            page.profile = Database.userProfile(userId);
+            if (page.profile.isOrganizer()) {
+                page.events = Database.getEventList(userId);
+            }
+            return page;
+        }, this::show, error -> binding.state.showError(error, this::load));
     }
 
-    private void onViewUpcomingEventsClick(View view) {
-        viewEvents(view, "upcoming");
+    private void show(Page page) {
+        UserProfile profile = page.profile;
+        binding.state.hide();
+        binding.body.setVisibility(View.VISIBLE);
+        ProfileHeader.show(binding.header, profile);
+        binding.header.stats.setVisibility(View.GONE);
+        if (profile.isOrganizer()) {
+            ProfileHeader.showStats(binding.header, profile, page.events);
+            List<UserEventDisplay> past = page.events.stream().filter(UserEventDisplay::hasEnded).collect(Collectors.toList());
+            Collections.reverse(past);
+            adapter.show(new EventAdapter.Rows()
+                    .section(getString(R.string.coming_up), page.events.stream().filter(event -> !event.hasEnded()).collect(Collectors.toList()))
+                    .section(getString(R.string.past_events), past), false);
+        }
+        boolean self = profile.get_id().equals(Session.user().get_id());
+        binding.sendMessageButton.setVisibility(self ? View.GONE : View.VISIBLE);
+        binding.sendMessageButton.setOnClickListener(v -> CreateMessageActivity.open(this, Collections.singletonList(profile), ""));
     }
-
-    private void onViewPastEventsClick(View view) {
-        viewEvents(view, "past");
-    }
-
-
-    private void viewEvents(View view, String mode) {
-        Bundle args = new Bundle();
-        args.putSerializable("user", this.user);
-        args.putSerializable("other_user_profile", this.profile);
-        args.putSerializable("eventArr", this.eventList);
-        args.putSerializable("mode", mode);
-
-        //TODO handle activity fail
-        Intent i = new Intent(view.getContext(), ViewEventsActivity.class);
-        i.putExtras(args);
-        startActivity(i);
-    }
-
-
 }

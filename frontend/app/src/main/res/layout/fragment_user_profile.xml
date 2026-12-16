@@ -1,31 +1,35 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
-    style="@style/CustomFragmentScreen"
-    android:orientation="vertical"
-    tools:context=".ui.screens.UserMainScreen.UserProfileFragment"
-    tools:ignore="VisualLintTextFieldSize">
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
 
-    <androidx.fragment.app.FragmentContainerView
-        android:id="@+id/user_profile"
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        tools:layout="@layout/fragment_base_user_profile" />
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingBottom="24dp">
 
-    <Button
-        android:id="@+id/editProfileButton"
-        style="@style/DefaultClickableButton"
-        android:layout_gravity="center"
-        android:layout_marginTop="16dp"
-        android:text="@string/edit_profile"
-        android:textColor="@color/dark_gray" />
+        <include
+            android:id="@+id/header"
+            layout="@layout/view_profile" />
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/logout"
-        style="@style/badClickableButton"
-        android:layout_gravity="center"
-        android:layout_marginTop="16dp"
-        android:text="@string/log_out" />
+        <Button
+            android:id="@+id/editProfileButton"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="16dp"
+            android:text="@string/edit_profile" />
 
-</LinearLayout>
+        <Button
+            android:id="@+id/logout"
+            style="@style/Button.Text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="4dp"
+            android:text="@string/log_out"
+            android:textColor="@color/danger" />
+    </LinearLayout>
+</ScrollView>

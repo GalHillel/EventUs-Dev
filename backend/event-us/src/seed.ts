@@ -49,6 +49,11 @@ interface DemoEvent {
   ratings?: [average: number, votes: number];
 }
 
+/** The app draws the cover from the id. Fixed ids keep the demo the same after every reset. */
+const EVENT_IDS = [2, 5, 8, 12, 15, 20, 24, 27, 29, 30, 35, 39, 41].map(
+  (n) => `5eed${n.toString(16).padStart(20, '0')}`,
+);
+
 const EVENTS: DemoEvent[] = [
   {
     by: 0,
@@ -122,7 +127,7 @@ const EVENTS: DemoEvent[] = [
   },
   {
     by: 0,
-    name: 'Vinyl Swap Saturday',
+    name: 'Vinyl Swap Market',
     day: 17,
     hour: 11,
     location: 'Old Station Yard',
@@ -132,12 +137,12 @@ const EVENTS: DemoEvent[] = [
   },
   {
     by: 1,
-    name: 'Open Hack Weekend',
+    name: 'Open Hack Night',
     day: 23,
-    hour: 10,
+    hour: 18,
     location: 'Harbor Makers, all floors',
     description:
-      'Two days, small teams, one theme that we announce at the door. Teams of up to four, or come alone and find one.',
+      'Small teams, one theme that we announce at the door, and a demo at midnight. Teams of up to four, or come alone and find one.',
     going: [0, 3, 5, 8, 11],
   },
   {
@@ -203,8 +208,8 @@ const MESSAGES: [string, string[], string, string, number, boolean][] = [
   [
     'p9',
     ['p0'],
-    'Drums for Saturday?',
-    'Heard you play. We are missing a drummer for a short set at the vinyl swap. Interested?\n\nBen',
+    'Drums for the vinyl swap?',
+    'Heard you play. We are missing a drummer for a short set at the market. Interested?\n\nBen',
     26,
     true,
   ],
@@ -227,8 +232,8 @@ const MESSAGES: [string, string[], string, string, number, boolean][] = [
   [
     'p7',
     ['o0'],
-    'Bringing a friend on Thursday',
-    'Can I bring one more person to the jazz night? She can sign up too if that is easier.\n\nTom',
+    'Can I bring a friend?',
+    'May I bring one more person to the jazz night? She can sign up too if that is easier.\n\nTom',
     9,
     false,
   ],
@@ -270,18 +275,19 @@ async function seed() {
   const organizers = await createUsers(ORGANIZERS, 'Organizer');
   const participants = await createUsers(PARTICIPANTS, 'Participant');
 
-  for (const { by, day, hour, going, waiting = [], ratings = [0, 0], ...fields } of EVENTS) {
+  for (const [i, { by, day, hour, going, waiting = [], ratings = [0, 0], ...fields }] of EVENTS.entries()) {
     const date = new Date();
     date.setDate(date.getDate() + day);
     date.setHours(hour, day % 2 ? 30 : 0, 0, 0);
     const creator_id = organizers[by].id;
     const people = [
       [creator_id, true],
-      ...going.map((i) => [participants[i].id, true]),
-      ...waiting.map((i) => [participants[i].id, false]),
+      ...going.map((n) => [participants[n].id, true]),
+      ...waiting.map((n) => [participants[n].id, false]),
     ] as [string, boolean][];
     const event = await events.create({
       ...fields,
+      _id: EVENT_IDS[i],
       date,
       creator_id,
       attendents: new Map(people),

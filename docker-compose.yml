@@ -2,6 +2,9 @@
 services:
   mongo:
     image: mongo:7.0
+    # Only for this computer: the end-to-end tests and mongosh use it.
+    ports:
+      - '127.0.0.1:27017:27017'
     volumes:
       - mongo-data:/data/db
     healthcheck:

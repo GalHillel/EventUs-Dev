@@ -1,22 +1,12 @@
 package com.example.eventus.data.model;
 
-import java.util.ArrayList;
+import androidx.annotation.NonNull;
 
 public class UserProfile extends UserDisplay {
     protected String bio;
-    protected int rating;
-    protected ArrayList<String> events;
 
-
+    @NonNull
     public String getBio() {
-        return this.bio;
-    }
-
-    public void setBio(String bio) {
-        this.bio = bio;
-    }
-
-    public ArrayList<String> getEvents() {
-        return events;
+        return bio == null ? "" : bio;
     }
 }

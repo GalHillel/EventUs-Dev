@@ -17,7 +17,7 @@ export class MessageService {
   async getMessage(_id: string, callerId: string): Promise<MessageDocument> {
     const message = await this.messageModel
       .findOne({ _id, $or: [{ receiver_ids: callerId }, { sender_id: callerId }] })
-      .populate('sender_id', 'name')
+      .populate('sender_id', 'name profile_pic')
       .exec();
     if (!message) {
       throw new NotFoundException('Message not found');
@@ -28,7 +28,7 @@ export class MessageService {
   async getMessages(ids: string[]): Promise<MessageDocument[]> {
     return this.messageModel
       .find({ _id: { $in: ids } }, messageDisplayFields)
-      .populate('sender_id', 'name')
+      .populate('sender_id', 'name profile_pic')
       .sort({ date_sent: -1 })
       .exec();
   }
