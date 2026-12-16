@@ -21,7 +21,8 @@ jobs:
         working-directory: backend/event-us
     services:
       mongo:
-        image: mongo:7.0
+        # The official image from the mirror on ECR: Docker Hub limits pulls from shared runners.
+        image: public.ecr.aws/docker/library/mongo:7.0
         ports: ['27017:27017']
         options: >-
           --health-cmd "mongosh --quiet --eval 'db.adminCommand({ ping: 1 })'"
@@ -66,6 +67,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Pull through a mirror, because Docker Hub limits shared runners
+        run: |
+          echo '{"registry-mirrors": ["https://mirror.gcr.io"]}' | sudo tee /etc/docker/daemon.json
+          sudo systemctl restart docker
       - run: docker compose up --build --detach --wait
       - name: Log in with a demo account and search
         run: |
