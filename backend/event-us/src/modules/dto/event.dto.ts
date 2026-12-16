@@ -1,29 +1,70 @@
-import { IntersectionType, OmitType, PartialType, PickType } from '@nestjs/swagger';
+import { ApiProperty, OmitType, PartialType } from '@nestjs/swagger';
+import { Transform, Type } from 'class-transformer';
+import {
+  IsBoolean,
+  IsDate,
+  IsMongoId,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Length,
+  Max,
+  MaxLength,
+  Min,
+  MinDate,
+} from 'class-validator';
 
-import { Expose } from 'class-transformer';
+const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
-
-export class EventDto{
-  readonly _id: string;
-  readonly attendents: Map<string,boolean>;
-  readonly creator_id: string;
-  readonly date: Date;
-  readonly description: string;
-  readonly isPrivate: boolean;
-  readonly location: string;
+export class CreateEventDto {
+  @ApiProperty({ example: 'Rooftop jazz night' })
+  @Transform(trim)
+  @IsString()
+  @Length(3, 80, { message: 'The event name must have 3 to 80 characters' })
   readonly name: string;
-  num_ratings: number;
-  rating: number;
+
+  @ApiProperty({ example: '2030-05-14T18:30:00.000Z' })
+  @Type(() => Date)
+  @IsDate({ message: 'Pick a date and time' })
+  @MinDate(() => new Date(), { message: 'The event must be in the future' })
+  readonly date: Date;
+
+  @ApiProperty({ example: 'The Loft, Florentin' })
+  @Transform(trim)
+  @IsString()
+  @Length(2, 120, { message: 'The location must have 2 to 120 characters' })
+  readonly location: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000, { message: 'The description can have up to 2000 characters' })
+  readonly description?: string;
+
+  @ApiProperty({ required: false, description: 'The organizer approves every participant' })
+  @IsOptional()
+  @IsBoolean()
+  readonly isPrivate?: boolean;
 }
 
+export class EditEventDto extends PartialType(OmitType(CreateEventDto, ['isPrivate'])) {}
 
-export class CreateEventDto extends OmitType(EventDto,['_id','attendents','rating','num_ratings']){}
-
-export class SearchEventDto extends PickType(EventDto,['_id','name','creator_id','date','location']){
-  date: Date;
+export class SearchEventDto {
+  @ApiProperty({ required: false, example: 'jazz', description: 'Part of a name or a location' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  readonly q?: string;
 }
 
+export class RateEventDto {
+  @ApiProperty({ description: 'Event id' })
+  @IsMongoId()
+  readonly _id: string;
 
-
-export class EditEventDto extends OmitType(EventDto, ['_id','creator_id']){}
-export class RateEventDto extends PickType(EventDto,['_id','rating']){}
+  @ApiProperty({ minimum: 1, maximum: 5 })
+  @IsNumber()
+  @Min(1)
+  @Max(5)
+  readonly rating: number;
+}

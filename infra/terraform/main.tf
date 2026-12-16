@@ -29,6 +29,17 @@ resource "kubernetes_secret_v1" "mongodb" {
   }
 }
 
+resource "kubernetes_secret_v1" "api" {
+  metadata {
+    name      = "eventus-api-secrets"
+    namespace = kubernetes_namespace_v1.app.metadata[0].name
+  }
+
+  data = {
+    JWT_SECRET = var.jwt_secret
+  }
+}
+
 resource "kubernetes_service_v1" "mongodb" {
   metadata {
     name      = "mongodb"
@@ -150,6 +161,16 @@ resource "kubernetes_deployment_v1" "api" {
               secret_key_ref {
                 name = kubernetes_secret_v1.mongodb.metadata[0].name
                 key  = "MONGODB_URI"
+              }
+            }
+          }
+
+          env {
+            name = "JWT_SECRET"
+            value_from {
+              secret_key_ref {
+                name = kubernetes_secret_v1.api.metadata[0].name
+                key  = "JWT_SECRET"
               }
             }
           }

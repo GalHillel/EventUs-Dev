@@ -1,51 +1,35 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
+
 import { ProfilePic } from './profilePic.model';
-import { CreateProfilePicDto } from '../dto/profilePic.dto';
-//import { string } from '../dto/id.dto';
+
+const SIGNATURES: [type: string, bytes: number[]][] = [
+  ['image/png', [0x89, 0x50, 0x4e, 0x47]],
+  ['image/jpeg', [0xff, 0xd8, 0xff]],
+];
+
+/** Reads the type from the first bytes. The type the client declares proves nothing. */
+export function imageType(data: Buffer): string | undefined {
+  return SIGNATURES.find(([, bytes]) => bytes.every((byte, i) => data[i] === byte))?.[0];
+}
 
 @Injectable()
 export class ProfilePicService {
   constructor(@InjectModel(ProfilePic.name) private readonly profilePicModel: Model<ProfilePic>) {}
 
-  async createProfilePic(createProfilePicDto:CreateProfilePicDto): Promise<ProfilePic> {
-    
-    const profilePic =  new this.profilePicModel(createProfilePicDto);
-    return profilePic.save();
+  async create(icon: Buffer): Promise<string> {
+    if (!imageType(icon)) {
+      throw new BadRequestException('The picture must be a PNG or a JPEG file');
+    }
+    return (await this.profilePicModel.create({ icon })).id;
   }
 
-  async findAllProfilePics(): Promise<ProfilePic[]> {
-    return this.profilePicModel.find().exec();
+  async getIcon(_id: string): Promise<Buffer> {
+    const picture = await this.profilePicModel.findById(_id).exec();
+    if (!picture) {
+      throw new NotFoundException('Picture not found');
+    }
+    return picture.icon;
   }
-
-  /**
-   * Get profile pic data as buffer
-   * @param _id _id field of the desired profilePic
-   * @returns profile pic icon
-   */
-  async getIcon(_id:string): Promise<Buffer>{
-    
-    return (await this.getProfilePic(_id,'icon')).icon; 
-  }
-
-  /**
-   * Get profilePic by profilePic Id
-   * @param _id _id field of the desired profilePic
-   * @param field get only selected fields from profilePic
-   * @returns Desired profilePic
-   */
-  async getProfilePic(_id:string, field?:string): Promise<ProfilePic>{
-    return this.profilePicModel.findById(_id,field).exec().then((pic) => { 
-        if (!pic) throw new NotFoundException('profile pic '+_id+' not Found');
-        return pic;
-      }
-    )
-  }
-
-  async getDecodedIcon(_id:string): Promise<string>{
-    return (await this.getProfilePic(_id,'icon')).icon.toString('base64');
-  }
-
-  // Implement other CRUD operations as needed
 }

@@ -1,27 +1,80 @@
-import { OmitType, PartialType, PickType } from '@nestjs/swagger';
+import { ApiProperty, OmitType, PartialType } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import { IsEmail, IsIn, IsMongoId, IsOptional, IsString, Length, MaxLength } from 'class-validator';
 
+import { USER_TYPES, UserType } from '../../common/auth';
 
-export class UserDto{
-  readonly _id: string;
-  readonly bio: string;
-  readonly email: string;
-  readonly events: string[];
-  readonly messages: Map<string,boolean>;
+const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+const normalizeEmail = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim().toLowerCase() : value;
+
+export class CreateUserDto {
+  @ApiProperty({ example: 'Maya Levi' })
+  @Transform(trim)
+  @IsString()
+  @Length(2, 40, { message: 'The name must have 2 to 40 characters' })
   readonly name: string;
-  readonly num_ratings: number;
+
+  @ApiProperty({ example: 'maya@example.com' })
+  @Transform(normalizeEmail)
+  @IsEmail({}, { message: 'Enter a valid email address' })
+  readonly email: string;
+
+  @ApiProperty({ example: 'a long password' })
+  @IsString()
+  @Length(6, 72, { message: 'The password must have 6 to 72 characters' })
   readonly password: string;
-  readonly profile_pic: string;
-  readonly rating: number;
-  readonly user_type: string;
+
+  @ApiProperty({ enum: USER_TYPES })
+  @IsIn(USER_TYPES)
+  readonly user_type: UserType;
 }
 
-export class ParticipantDto extends OmitType(UserDto,['rating','num_ratings']){}
-export class CreateUserDto extends OmitType(UserDto,['_id','profile_pic','messages','events','rating','num_ratings','bio']){}
-export class LoginUserDto extends PickType(UserDto,['email','password','user_type']){}
-export class SearchUserDto extends PickType(UserDto,['_id','name','email','user_type']){}
-export class EditUserDto extends PickType(UserDto,['name','email','password','bio','profile_pic','rating','num_ratings','messages']){
-  readonly oldPassword: string;
-}
-export class LoggedInUserDto extends OmitType(UserDto,['password','email']){}
+export class LoginUserDto {
+  @ApiProperty({ example: 'maya@example.com' })
+  @Transform(normalizeEmail)
+  @IsString()
+  readonly email: string;
 
-  
+  @ApiProperty()
+  @IsString()
+  @MaxLength(72)
+  readonly password: string;
+
+  @ApiProperty({ enum: USER_TYPES })
+  @IsIn(USER_TYPES)
+  readonly user_type: UserType;
+}
+
+export class EditUserDto extends PartialType(OmitType(CreateUserDto, ['user_type'])) {
+  @ApiProperty({ required: false, description: 'Required together with a new password' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(72)
+  readonly oldPassword?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  @MaxLength(300, { message: 'The bio can have up to 300 characters' })
+  readonly bio?: string;
+
+  @ApiProperty({ required: false, description: 'Id that POST /profilepics returned' })
+  @IsOptional()
+  @IsMongoId()
+  readonly profile_pic?: string;
+}
+
+export class SearchUserDto {
+  @ApiProperty({ example: 'maya', description: 'Part of a name' })
+  @IsString()
+  @Length(2, 40)
+  readonly name: string;
+}
+
+/** Body of the calls that take one id: { "_id": "..." }. */
+export class IdDto {
+  @ApiProperty()
+  @IsMongoId()
+  readonly _id: string;
+}

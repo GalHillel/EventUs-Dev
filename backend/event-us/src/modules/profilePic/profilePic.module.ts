@@ -5,9 +5,8 @@ import { ProfilePicService } from './profilePic.service';
 import { ProfilePic, ProfilePicSchema } from './profilePic.model';
 
 @Module({
-    imports: [MongooseModule.forFeature([{ name: ProfilePic.name, schema: ProfilePicSchema }])],
-    controllers: [ProfilePicController],
-    providers: [ProfilePicService],
-  })
+  imports: [MongooseModule.forFeature([{ name: ProfilePic.name, schema: ProfilePicSchema }])],
+  controllers: [ProfilePicController],
+  providers: [ProfilePicService],
+})
 export class ProfilePicModule {}
-

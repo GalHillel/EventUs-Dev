@@ -1,58 +1,34 @@
-import { Controller, Post, Body, Get, UsePipes, ValidationPipe, Query, Param } from '@nestjs/common';
-import { MessageService } from './message.service';
-import { CreateMessageDto, SearchMessageDto } from '../dto/message.dto';
-import { Message, messageDisplayFields } from './message.model';
-import { UserService } from '../user/user.service';
+import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
 
+import { Caller, CurrentUser } from '../../common/auth';
+import { ObjectIdPipe } from '../../common/object-id.pipe';
+import { CreateMessageDto } from '../dto/message.dto';
+import { UserService } from '../user/user.service';
+import { MessageService } from './message.service';
+
+@ApiTags('messages')
 @Controller('messages')
 export class MessageController {
   constructor(
     private readonly messageService: MessageService,
-    private readonly userService: UserService
+    private readonly userService: UserService,
   ) {}
 
   @Post()
-  async createMessage(@Body() createMessageDto: CreateMessageDto): Promise<Message> {
-    const message = await this.messageService.createMessage(createMessageDto);
-    await this.userService.addMessages(message.receiver_ids,message.id)
-    return message
+  async createMessage(@CurrentUser() caller: Caller, @Body() dto: CreateMessageDto) {
+    const message = await this.messageService.createMessage(dto, caller.id);
+    await this.userService.setMessageState(dto.receiver_ids, message.id, false);
+    return message;
   }
 
-  /**TODO errpr handling
-   * messages/<message id>/info, get full message details by id, param _id to set the message as read
-   * @param _id 
-   * @returns full details of one message
-   */
-  @Get(":id/info")
-  async getMessageInfo(@Param('id') _id: string, @Query('_id') user_id: string): Promise<Message> {
-    
-    if (user_id != null && _id != null){
-      await this.userService.readMessage(user_id,_id);
+  /** Opening a message marks it as read for its receiver. */
+  @Get(':id/info')
+  async getMessage(@CurrentUser() caller: Caller, @Param('id', ObjectIdPipe) id: string) {
+    const message = await this.messageService.getMessage(id, caller.id);
+    if (message.receiver_ids.includes(caller.id)) {
+      await this.userService.setMessageState([caller.id], id, true);
     }
-    return this.messageService.getMessage(_id);
+    return message;
   }
-
-  /**
-   * messages, get a list of messages matching the search terms
-   * @param searchTerms 
-   * @returns list of messages with full details
-   */
-  @Get()
-  @UsePipes(new ValidationPipe({ transform: true }))
-  async getMessages(@Query() searchTerms: SearchMessageDto): Promise<Message[]>{
-    return this.messageService.search(searchTerms);
-  }
-
-  /**
-   * messages/search, get a list of only the display fields of messages matching the search terms
-   * @param searchTerms 
-   * @returns list of messages with partial details
-   */
-  @Get("search")
-  @UsePipes(new ValidationPipe({ transform: true }))
-  async searchMessages(@Query() searchTerms: SearchMessageDto): Promise<Message[]>{
-    return this.messageService.search(searchTerms,messageDisplayFields);
-  }
-
-  // Implement other CRUD endpoints as needed
 }

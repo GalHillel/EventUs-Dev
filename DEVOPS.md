@@ -22,7 +22,14 @@ the ingress; no Nginx. Filebeat ships JSON straight to Elasticsearch; no Logstas
 
 ## Run it
 
+Ansible is the one thing that has to be there before the first run; it installs
+everything else.
+
+    sudo apt-get install -y ansible
+    ansible-galaxy collection install ansible.posix
+
     export DOCKER_USER=<your docker hub account>
+    docker login -u <your docker hub account>
     ./eventus.sh up
     ./eventus.sh jenkins
 

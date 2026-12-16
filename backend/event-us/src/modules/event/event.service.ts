@@ -1,157 +1,169 @@
-
-import { HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, isValidObjectId } from 'mongoose';
-import { UserEvent } from './event.model';
-import { CreateEventDto, EditEventDto, RateEventDto, SearchEventDto } from '../dto/event.dto';
-import { ObjectId } from 'mongoose';
+import { Model, PipelineStage, Types } from 'mongoose';
 
-import { User } from '../user/user.model';
-//import { string } from '../dto/id.dto';
+import { escapeRegex } from '../../common/escape-regex';
+import { CreateEventDto, EditEventDto } from '../dto/event.dto';
+import { EventSummary, UserEvent, UserEventDocument } from './event.model';
+
+const SEARCH_LIMIT = 50;
 
 @Injectable()
 export class EventService {
-  constructor(
-    @InjectModel(UserEvent.name) private readonly userEventModel: Model<UserEvent>,
-    
-  ) {}
+  constructor(@InjectModel(UserEvent.name) private readonly eventModel: Model<UserEvent>) {}
 
-  /**
-   * Adds a user id to the events attendents list
-   * @param _id event _id
-   * @param userId user _id
-   * @returns updated event
-   */
-  async addUser(_id:string,userId:string): Promise<UserEvent>{
-    const userEvent = await this.getUserEvent(_id);
-    //dupe check
-    if (userEvent.attendents.has(userId)){
-      throw new HttpException("User exists in event!",HttpStatus.CONFLICT);
-    } 
-    userEvent.attendents.set(userId,false);
-    await userEvent.save();
-    return userEvent;
+  async createEvent(dto: CreateEventDto, creatorId: string): Promise<UserEventDocument> {
+    return this.eventModel.create({ ...dto, creator_id: creatorId, attendents: new Map([[creatorId, true]]) });
   }
 
-  async createEvent(createEventDto: CreateEventDto): Promise<UserEvent> {
-    
-    const createdEvent = new this.userEventModel(createEventDto);
-    createdEvent.attendents.set(createdEvent.creator_id,true)
-    return createdEvent.save();
-  }
-
-  /**
-   * Deletes event from database
-   * @param _id event id
-   */
-  async deleteEvent(_id:string): Promise<void>{
-    await this.userEventModel.findById(_id).deleteOne().exec();
-  }
-
-  async editEvent(_id:string,edit: EditEventDto): Promise<void>{
-    
-    const up = await this.userEventModel.updateOne({_id:_id},edit).exec();
-  
-  }
-
-  async findAllEvents(): Promise<UserEvent[]> {
-    return this.userEventModel.find().exec();
-  }
-
-  async getCreator_id(_id: string): Promise<string> {
-    return (await this.getUserEvent(_id,'creator_id')).creator_id; 
-  }
-
-  /**
-   * Get a single event by event Id
-   * @param _id _id field of the desired event
-   * @param field get only selected fields from event
-   * @returns Desired event
-   */
-  async getUserEvent(_id:string,field?:string): Promise<UserEvent>{
-    return this.userEventModel.findById(_id,field).exec().then((userEvent) => { 
-      if (!userEvent) throw new NotFoundException('Event '+_id+' not Found');
-      return userEvent;
-    });
-  }
-
-  // TODO: error handling
-  /**
-   * Get all event by ids
-   * @param _ids List of _id field of desired event
-   * @returns List of desired event
-   */
-  async getUserEvents(_ids:string[],fields?:string): Promise<UserEvent[]>{
-    return this.userEventModel.find({ _id: { $in: _ids } },fields).exec();
-  }
-  
-  async getUserIds(_id: string): Promise<string[]> {
-    return Array.from((await this.getUserEvent(_id,'attendents')).attendents.keys()); 
-  }
-
-  async acceptUser(_id:string,userId:string): Promise<void>{
-    var k = `attendents.${userId}`
-    const up = await this.userEventModel.updateOne({_id:{$in:[_id]}},{$set:{[k]:true}}).exec();
-  }
-
-  /**
-   * finds all events matching the search terms
-   * @param searchTerms search fields
-   * @returns List of userEvents
-   */
-  async search(searchTerms: SearchEventDto,fields?:string): Promise<UserEvent[]>{
-    
-    return this.userEventModel.find(searchTerms,fields).exec();
-  }
-
-  async search_event(searchTerms: SearchEventDto,fields?:string): Promise<UserEvent[]>{
-    var search_query = [];
-    for (const key in searchTerms){
-      if (searchTerms[key] != undefined && (isValidObjectId(searchTerms[key]) || (key != "_id" && key != "creator_id")) && (key != "date" || !isNaN(Date.parse(searchTerms[key].toString())))){
-        search_query.push({[key]:searchTerms[key]});
-      }
+  async getEvent(_id: string): Promise<UserEventDocument> {
+    const event = await this.eventModel.findById(_id).exec();
+    if (!event) {
+      throw new NotFoundException('This event no longer exists');
     }
-    return this.userEventModel.find(
-      {
-        $and:[
-          {
-            date:{$gte:new Date()}},
-          {
-            $or:search_query
-          }
-        ]
-      },fields).exec();
-    
-
+    return event;
   }
 
-  async rateEvent(eventId: string, rateDTO: RateEventDto): Promise<EditEventDto> {
-    return this.userEventModel.findById(eventId, 'rating num_ratings').exec().then((event) => {
-      if (!event) {
-        throw new NotFoundException('Event not found');
-      }
-      // Need to check if the user already rate this event
-      // Update the event with the new rating
-      const newRating = (event.rating * event.num_ratings + rateDTO.rating) / (event.num_ratings + 1);
-      const dto = {rating: newRating, num_ratings: event.num_ratings + 1} as EditEventDto;
-      return dto;
-    });
-  } 
+  async getOwnEvent(_id: string, callerId: string): Promise<UserEventDocument> {
+    const event = await this.getEvent(_id);
+    if (event.creator_id !== callerId) {
+      throw new ForbiddenException('Only the organizer of this event can do this');
+    }
+    return event;
+  }
 
+  async editEvent(_id: string, dto: EditEventDto, callerId: string): Promise<void> {
+    await this.getOwnEvent(_id, callerId);
+    await this.eventModel.updateOne({ _id }, { $set: dto }).exec();
+  }
+
+  /** Returns the ids of everyone who had the event in their list. */
+  async deleteEvent(_id: string, callerId: string): Promise<string[]> {
+    const event = await this.getOwnEvent(_id, callerId);
+    await this.eventModel.deleteOne({ _id }).exec();
+    return [...event.attendents.keys()];
+  }
 
   /**
-   * Removes a user from the events attendents list
-   * @param _id event _id
-   * @param userId user _id
+   * One conditional update instead of read, check, save: two simultaneous requests cannot both pass.
+   * An open event accepts at once, a private one waits for the organizer.
    */
-  async removeUser(_id:string,userId:string): Promise<UserEvent>{
-    
-    //const tmp = await this.userEventModel.findById(_id).updateMany({},{ $unset:["attendents."+userId]}).exec();
-    
-    const userEvent = await this.userEventModel.findById(_id).exec();
-    userEvent.attendents.delete(userId);
-    return userEvent.save()
+  async addUser(_id: string, userId: string): Promise<void> {
+    const entry = `attendents.${userId}`;
+    const result = await this.eventModel
+      .updateOne(
+        { _id, date: { $gt: new Date() }, [entry]: { $exists: false } },
+        [{ $set: { [entry]: { $not: '$isPrivate' } } }],
+        { updatePipeline: true },
+      )
+      .exec();
+    if (!result.matchedCount) {
+      const event = await this.getEvent(_id);
+      throw new ConflictException(event.attendents.has(userId) ? 'You already joined' : 'This event has ended');
+    }
   }
 
-  // Implement other CRUD operations as needed
+  async acceptUser(_id: string, userId: string, callerId: string): Promise<void> {
+    await this.getOwnEvent(_id, callerId);
+    const entry = `attendents.${userId}`;
+    const result = await this.eventModel
+      .updateOne({ _id, [entry]: { $exists: true } }, { $set: { [entry]: true } })
+      .exec();
+    if (!result.matchedCount) {
+      throw new NotFoundException('This person cancelled the request');
+    }
+  }
+
+  async removeUser(_id: string, userId: string, callerId: string): Promise<void> {
+    const event = await this.getEvent(_id);
+    if (callerId !== userId && callerId !== event.creator_id) {
+      throw new ForbiddenException('Only the organizer can remove other people');
+    }
+    if (userId === event.creator_id) {
+      throw new ConflictException('The organizer cannot leave. Delete the event instead');
+    }
+    await this.eventModel.updateOne({ _id }, { $unset: { [`attendents.${userId}`]: 1 } }).exec();
+  }
+
+  /**
+   * Adds one vote to the average and removes the voter in the same atomic update.
+   * The filter needs the voter to be there, so a second vote matches nothing.
+   */
+  async rateEvent(_id: string, userId: string, rating: number): Promise<void> {
+    const entry = `attendents.${userId}`;
+    const votes = { $add: ['$num_ratings', 1] };
+    const total = { $add: [{ $multiply: ['$rating', '$num_ratings'] }, rating] };
+    const result = await this.eventModel
+      .updateOne(
+        { _id, date: { $lte: new Date() }, creator_id: { $ne: userId }, [entry]: true },
+        [{ $set: { rating: { $divide: [total, votes] }, num_ratings: votes } }, { $unset: entry }],
+        { updatePipeline: true },
+      )
+      .exec();
+    if (!result.matchedCount) {
+      throw new ConflictException('You can rate an event once, after it ends, if you took part');
+    }
+  }
+
+  /**
+   * The people a caller may see. The organizer sees everyone, members see who was accepted,
+   * and outsiders of a private event see only its organizer.
+   */
+  visibleAttendees(event: UserEventDocument, callerId: string): Map<string, boolean> {
+    const isOrganizer = event.creator_id === callerId;
+    const isMember = !event.isPrivate || event.attendents.get(callerId) === true;
+    const visible = ([id, accepted]: [string, boolean]) =>
+      isOrganizer || id === callerId || id === event.creator_id || (isMember && accepted);
+    return new Map([...event.attendents].filter(visible));
+  }
+
+  async listByIds(ids: string[], callerId: string): Promise<EventSummary[]> {
+    const _id = { $in: ids.map((id) => new Types.ObjectId(id)) };
+    return this.list([{ $match: { _id } }, { $sort: { date: 1 } }], callerId);
+  }
+
+  async searchUpcoming(text: string, callerId: string): Promise<EventSummary[]> {
+    const match: Record<string, unknown> = { date: { $gt: new Date() } };
+    if (text) {
+      const pattern = { $regex: escapeRegex(text), $options: 'i' };
+      match.$or = [{ name: pattern }, { location: pattern }];
+    }
+    return this.list([{ $match: match }, { $sort: { date: 1 } }, { $limit: SEARCH_LIMIT }], callerId);
+  }
+
+  private async list(select: PipelineStage[], callerId: string): Promise<EventSummary[]> {
+    const answers = { $objectToArray: { $ifNull: ['$attendents', {}] } };
+    const count = (accepted: boolean) => ({
+      $size: { $filter: { input: answers, cond: { $eq: ['$$this.v', accepted] } } },
+    });
+    return this.eventModel
+      .aggregate<EventSummary>([
+        ...select,
+        {
+          $lookup: {
+            from: 'users',
+            let: { creator: { $toObjectId: '$creator_id' } },
+            pipeline: [{ $match: { $expr: { $eq: ['$_id', '$$creator'] } } }, { $project: { name: 1 } }],
+            as: 'creator',
+          },
+        },
+        {
+          $project: {
+            name: 1,
+            date: 1,
+            location: 1,
+            isPrivate: 1,
+            rating: 1,
+            num_ratings: 1,
+            creator_id: 1,
+            creator_name: { $ifNull: [{ $first: '$creator.name' }, ''] },
+            // The organizer is in the map too, but is not a guest.
+            going: { $max: [0, { $subtract: [count(true), 1] }] },
+            accepted: `$attendents.${callerId}`,
+            pending: { $cond: [{ $eq: ['$creator_id', callerId] }, count(false), '$$REMOVE'] },
+          },
+        },
+      ])
+      .exec();
+  }
 }

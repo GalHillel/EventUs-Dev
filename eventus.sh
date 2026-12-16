@@ -27,7 +27,7 @@ kb() {
 }
 
 es_count() {
-  kubectl -n observability exec -i statefulset/elasticsearch -- \
+  kubectl -n observability exec -i -c elasticsearch statefulset/elasticsearch -- \
     curl -s -XPOST "localhost:9200/eventus-logs-*/_count" -H 'Content-Type: application/json' -d @- <<< "$1" |
     grep -o '"count":[0-9]*' | cut -d: -f2
 }
@@ -48,7 +48,7 @@ cmd_up() {
 
   cd "${ROOT}/infra/terraform"
   if [ ! -f terraform.tfvars ]; then
-    sed "s|galhillel|${DOCKER_USER}|g; s|CHANGE_ME_BEFORE_APPLY|$(openssl rand -hex 16)|" \
+    sed "s|galhillel|${DOCKER_USER}|g; s|CHANGE_ME_BEFORE_APPLY|$(openssl rand -hex 16)|; s|CHANGE_ME_TOO_BEFORE_APPLY|$(openssl rand -hex 32)|" \
       terraform.tfvars.example > terraform.tfvars
   fi
   terraform init
@@ -131,8 +131,8 @@ cmd_status() {
   kubectl -n platform get cronjob,jobs --no-headers
   echo
   echo "image   $(kubectl -n ${NS} get deploy ${DEPLOY} -o jsonpath='{.spec.template.spec.containers[0].image}')"
-  echo "ready   $(curl -s -o /dev/null -w '%{http_code}' ${BASE}/health/ready)"
-  echo "chaos   $(curl -s ${BASE}/chaos/status)"
+  echo "ready   $(curl -s -o /dev/null -w '%{http_code}' "${BASE}/health/ready")"
+  echo "chaos   $(curl -s "${BASE}/chaos/status")"
   echo
   kubectl -n "${NS}" rollout history "deployment/${DEPLOY}"
   echo
@@ -143,12 +143,17 @@ cmd_status() {
 }
 
 cmd_traffic() {
-  local paths=("/events/search?name=Wedding" "/events/search?location=TelAviv" "/users/search?name=gal" /messages/search)
-  local ok=0 err=0
+  local paths=("/events/search" "/events/search?q=jazz" "/events/search?q=harbor" "/users/search?name=maya")
+  local ok=0 err=0 body token
+  # Searching needs an account. A new one for each run keeps this independent of the data in the cluster.
+  body="{\"name\":\"Traffic\",\"email\":\"traffic-$(date +%s)@example.com\",\"password\":\"$(openssl rand -hex 12)\",\"user_type\":\"Participant\"}"
+  token=$(curl -sf --retry 5 --retry-all-errors -H 'Content-Type: application/json' -d "${body}" "${BASE}/users/register" |
+    grep -o '"token":"[^"]*"' | cut -d'"' -f4)
+  [ -n "${token}" ] || { echo "cannot sign up at ${BASE}" >&2; exit 1; }
   trap 'printf "\n\nok=%s err=%s\n" "${ok}" "${err}"; exit 0' INT
   echo "sending traffic to ${BASE}, Ctrl+C to stop"
   while true; do
-    code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "${BASE}${paths[$((RANDOM % ${#paths[@]}))]}")
+    code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 -H "Authorization: Bearer ${token}" "${BASE}${paths[$((RANDOM % ${#paths[@]}))]}")
     if [ "${code}" -ge 500 ] 2>/dev/null; then
       err=$((err + 1)); printf '\033[31m%s\033[0m ' "${code}"
     else

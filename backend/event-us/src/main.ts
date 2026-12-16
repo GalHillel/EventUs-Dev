@@ -1,21 +1,23 @@
 import { NestFactory } from '@nestjs/core';
-import { ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 
 import { AppModule } from './app.module';
-import { JsonLogger, log } from './common/platform';
+import { configureApp } from './app.setup';
+import { JsonLogger, log } from './common/log';
 
 const PORT = Number.parseInt(process.env.PORT || '3000', 10);
 const HOST = process.env.HOST || '0.0.0.0';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, { logger: new JsonLogger() });
+  configureApp(app);
 
-  app.enableCors();
-  app.useGlobalPipes(new ValidationPipe({ transform: true }));
-  app.enableShutdownHooks();
-
-  const options = new DocumentBuilder().setTitle('EventUs API').setVersion(process.env.APP_VERSION || 'dev').build();
+  const options = new DocumentBuilder()
+    .setTitle('EventUs API')
+    .setVersion(process.env.APP_VERSION || 'dev')
+    .addBearerAuth()
+    .addSecurityRequirements('bearer')
+    .build();
   SwaggerModule.setup('docs', app, SwaggerModule.createDocument(app, options));
 
   await app.listen(PORT, HOST);

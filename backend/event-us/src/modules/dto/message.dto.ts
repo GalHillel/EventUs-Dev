@@ -1,15 +1,25 @@
-//import {string} from './id.dto'
+import { ApiProperty } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import { ArrayMaxSize, ArrayNotEmpty, IsMongoId, IsString, Length } from 'class-validator';
 
-import { OmitType } from "@nestjs/swagger";
+const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
-export class MessageDto{
-  readonly _id: string
-  readonly content: string;
-  readonly date_sent: Date;
+export class CreateMessageDto {
+  @ApiProperty({ type: [String] })
+  @ArrayNotEmpty()
+  @ArrayMaxSize(500)
+  @IsMongoId({ each: true })
   readonly receiver_ids: string[];
-  readonly sender_id: string;
-  readonly title: string;
-}
 
-export class CreateMessageDto extends OmitType(MessageDto,['_id','date_sent']){}
-export class SearchMessageDto extends OmitType(MessageDto,['title','content']){}
+  @ApiProperty({ example: 'Doors open at 19:30' })
+  @Transform(trim)
+  @IsString()
+  @Length(1, 80, { message: 'The subject must have 1 to 80 characters' })
+  readonly title: string;
+
+  @ApiProperty()
+  @Transform(trim)
+  @IsString()
+  @Length(1, 4000, { message: 'The message must have 1 to 4000 characters' })
+  readonly content: string;
+}
