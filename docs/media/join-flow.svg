@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 900" role="img" aria-labelledby="t d"><title id="t">How a request to join a private event travels</title><desc id="d">Participant, app, API, MongoDB and organizer, from the tap to the approval.</desc><defs><marker id="m" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0,0.6 L9,5 L0,9.4 Z" fill="#0A6C9C"/></marker><marker id="n" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0,0.6 L9,5 L0,9.4 Z" fill="#C21C70"/></marker><marker id="ms" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,0.6 L9,5 L0,9.4 Z" fill="#0A6C9C"/></marker><marker id="ns" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,0.6 L9,5 L0,9.4 Z" fill="#C21C70"/></marker></defs><rect width="1400" height="900" rx="24" fill="#F6F9FC"/><rect x="35" y="36" width="190" height="52" rx="14" fill="#FCE3EE" stroke="none" stroke-width="1.5"/>
+<text x="130" y="69" font-family="Figtree, 'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#12243A" text-anchor="middle">Participant</text>
+<path d="M130,88 V864" stroke="#C9D6E2" stroke-width="2" stroke-dasharray="3 7"/>
+<rect x="325" y="36" width="190" height="52" rx="14" fill="#DAF0FB" stroke="none" stroke-width="1.5"/>
+<text x="420" y="69" font-family="Figtree, 'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#12243A" text-anchor="middle">Android app</text>
+<path d="M420,88 V864" stroke="#C9D6E2" stroke-width="2" stroke-dasharray="3 7"/>
+<rect x="665" y="36" width="190" height="52" rx="14" fill="#DAF0FB" stroke="none" stroke-width="1.5"/>
+<text x="760" y="69" font-family="Figtree, 'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#12243A" text-anchor="middle">API</text>
+<path d="M760,88 V864" stroke="#C9D6E2" stroke-width="2" stroke-dasharray="3 7"/>
+<rect x="965" y="36" width="190" height="52" rx="14" fill="#DAF0FB" stroke="none" stroke-width="1.5"/>
+<text x="1060" y="69" font-family="Figtree, 'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#12243A" text-anchor="middle">MongoDB</text>
+<path d="M1060,88 V864" stroke="#C9D6E2" stroke-width="2" stroke-dasharray="3 7"/>
+<rect x="1210" y="36" width="160" height="52" rx="14" fill="#FCE3EE" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="69" font-family="Figtree, 'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#12243A" text-anchor="middle">Organizer</text>
+<path d="M1290,88 V864" stroke="#C9D6E2" stroke-width="2" stroke-dasharray="3 7"/>
+<path d="M138,136 H416" fill="none" stroke="#0A6C9C" stroke-width="2.5" marker-end="url(#m)"/>
+<text x="275.0" y="125" font-family="Figtree, 'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif" font-size="15.5" font-weight="600" fill="#12243A" text-anchor="middle">Ask to join</text>
+<path d="M428,184 H756" fill="none" stroke="#0A6C9C" stroke-width="2.5" marker-end="url(#m)"/>
+<text x="590.0" y="173" font-family="Figtree, 'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif" font-size="15.5" font-weight="600" fill="#12243A" text-anchor="middle">PATCH /events/:id/joinEvent</text>
+<rect x="615.0" y="204" width="290" height="64" rx="10" fill="#fff" stroke="#C9D6E2" stroke-width="1.5"/>
+<text x="760" y="230" font-family="Figtree, 'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif" font-size="15" font-weight="500" fill="#55677B" text-anchor="middle">Token valid? Is it a participant?</text>
+<text x="760" y="252" font-family="Figtree, 'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif" font-size="15" font-weight="500" fill="#55677B" text-anchor="middle">Who joins comes from the token</text>
+<path d="M768,320 H1056" fill="none" stroke="#0A6C9C" stroke-width="2.5" marker-end="url(#m)"/>
+<text x="910.0" y="309" font-family="Figtree, 'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif" font-size="15.5" font-weight="600" fill="#12243A" text-anchor="middle">updateOne, if not in the event</text>
+<rect x="935.0" y="340" width="250" height="64" rx="10" fill="#fff" stroke="#C9D6E2" stroke-width="1.5"/>
+<text x="1060" y="366" font-family="Figtree, 'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif" font-size="15" font-weight="500" fill="#55677B" text-anchor="middle">attendents.&lt;id&gt; = not isPrivate</text>
+<text x="1060" y="388" font-family="Figtree, 'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif" font-size="15" font-weight="500" fill="#55677B" text-anchor="middle">One atomic step, no double join</text>
+<path d="M1052,446 H764" fill="none" stroke="#0A6C9C" stroke-width="2.5" stroke-dasharray="7 6" marker-end="url(#m)"/>
+<text x="910.0" y="435" font-family="Figtree, 'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif" font-size="15.5" font-weight="600" fill="#12243A" text-anchor="middle">matched: 1</text>
+<path d="M752,490 H424" fill="none" stroke="#0A6C9C" stroke-width="2.5" stroke-dasharray="7 6" marker-end="url(#m)"/>
+<text x="590.0" y="479" font-family="Figtree, 'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif" font-size="15.5" font-weight="600" fill="#12243A" text-anchor="middle">204</text>
+<path d="M428,534 H756" fill="none" stroke="#0A6C9C" stroke-width="2.5" marker-end="url(#m)"/>
+<text x="590.0" y="523" font-family="Figtree, 'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif" font-size="15.5" font-weight="600" fill="#12243A" text-anchor="middle">GET /events/:id/info and /users</text>
+<path d="M752,582 H424" fill="none" stroke="#0A6C9C" stroke-width="2.5" stroke-dasharray="7 6" marker-end="url(#m)"/>
+<text x="590.0" y="571" font-family="Figtree, 'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif" font-size="15.5" font-weight="600" fill="#12243A" text-anchor="middle">only the organizer and me</text>
+<path d="M412,582 H134" fill="none" stroke="#0A6C9C" stroke-width="2.5" stroke-dasharray="7 6" marker-end="url(#m)"/>
+<text x="275.0" y="571" font-family="Figtree, 'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif" font-size="15.5" font-weight="600" fill="#12243A" text-anchor="middle">Requested</text>
+<path d="M1282,650 H764" fill="none" stroke="#C21C70" stroke-width="2.5" marker-end="url(#n)"/>
+<text x="1025.0" y="639" font-family="Figtree, 'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif" font-size="15.5" font-weight="600" fill="#12243A" text-anchor="middle">PATCH /events/:id/acceptuser</text>
+<rect x="615.0" y="670" width="290" height="64" rx="10" fill="#fff" stroke="#C9D6E2" stroke-width="1.5"/>
+<text x="760" y="696" font-family="Figtree, 'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif" font-size="15" font-weight="500" fill="#55677B" text-anchor="middle">Is the caller the organizer</text>
+<text x="760" y="718" font-family="Figtree, 'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif" font-size="15" font-weight="500" fill="#55677B" text-anchor="middle">of this event?</text>
+<path d="M768,774 H1056" fill="none" stroke="#C21C70" stroke-width="2.5" marker-end="url(#n)"/>
+<text x="910.0" y="763" font-family="Figtree, 'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif" font-size="15.5" font-weight="600" fill="#12243A" text-anchor="middle">attendents.&lt;id&gt; = true</text>
+<path d="M752,830 H424" fill="none" stroke="#C21C70" stroke-width="2.5" stroke-dasharray="7 6" marker-end="url(#n)"/>
+<text x="590.0" y="819" font-family="Figtree, 'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif" font-size="15.5" font-weight="600" fill="#12243A" text-anchor="middle">next refresh: going, and the guest list</text></svg>
