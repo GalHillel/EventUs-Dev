@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="paper">#0D151F</color>
+    <color name="surface">#16202D</color>
+    <color name="ink">#E9EFF6</color>
+    <color name="ink_soft">#9FB0C2</color>
+    <color name="line">#283646</color>
+
+    <color name="sky">#7FCDF3</color>
+    <color name="on_sky">#05293A</color>
+    <color name="sky_soft">#123F57</color>
+    <color name="on_sky_soft">#CDEBFA</color>
+
+    <color name="magenta">#FF92C2</color>
+    <color name="on_magenta">#4A0728</color>
+    <color name="magenta_soft">#54203A</color>
+    <color name="on_magenta_soft">#FFD3E5</color>
+
+    <color name="danger">#FFB4AB</color>
+    <color name="star">#F2B63C</color>
+</resources>

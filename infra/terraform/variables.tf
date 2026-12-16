@@ -19,6 +19,12 @@ variable "mongo_password" {
   sensitive   = true
 }
 
+variable "jwt_secret" {
+  description = "Signs the session tokens. Both API replicas share it."
+  type        = string
+  sensitive   = true
+}
+
 variable "elastic_version" {
   description = "Tag shared by Elasticsearch, Kibana and Filebeat"
   type        = string

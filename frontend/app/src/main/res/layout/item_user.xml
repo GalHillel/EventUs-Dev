@@ -1,73 +1,77 @@
-<androidx.cardview.widget.CardView
-    xmlns:android="http://schemas.android.com/apk/res/android"
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/row"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_margin="8dp"
-    app:cardCornerRadius="8dp"
-    app:cardElevation="4dp">
+    android:background="?attr/selectableItemBackground"
+    android:gravity="center_vertical"
+    android:paddingHorizontal="4dp"
+    android:paddingVertical="10dp">
+
+    <ImageView
+        android:id="@+id/avatar"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="@drawable/bg_avatar"
+        android:importantForAccessibility="no" />
 
     <LinearLayout
-        android:layout_width="match_parent"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:layout_marginStart="14dp"
+        android:layout_weight="1"
         android:orientation="vertical">
 
-        <LinearLayout
-            android:id="@+id/userItemLayout"
+        <TextView
+            android:id="@+id/name"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:layout_marginEnd="4dp"
-            android:background="?android:attr/selectableItemBackground"
-            android:focusable="true"
-            android:orientation="horizontal">
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textAppearance="@style/Text.Strong" />
 
-            <de.hdodenhof.circleimageview.CircleImageView
-                android:id="@+id/participantProfileImage"
-                android:layout_width="54dp"
-                android:layout_height="match_parent"
-                android:src="@drawable/default_user_photo"
-                app:civ_border_color="@color/profileBorder"
-                app:civ_border_width="2dp" />
+        <TextView
+            android:id="@+id/role"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textAppearance="@style/Text.Small" />
 
-            <TextView
-                android:id="@+id/userNameTextView"
-                style="@style/TextAppearance.AppCompat.Large"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center_vertical"
-                android:textStyle="bold" />
-
+        <!-- A request. Under the name, so a long name and large text still fit. -->
+        <LinearLayout
+            android:id="@+id/request"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp">
 
             <Button
-                android:id="@+id/messageButton"
-                style="@style/DefaultClickableButton"
-                android:layout_marginStart="8dp"
-                android:layout_weight="0"
-                android:text="Message"
-                android:textColor="@color/white"
-                tools:ignore="HardcodedText" />
+                android:id="@+id/accept"
+                style="@style/Button.Small"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/accept"
+                android:textColor="@color/on_sky"
+                app:backgroundTint="@color/sky" />
 
             <Button
-                android:id="@+id/kickButton"
-                style="@style/badClickableButton"
+                android:id="@+id/decline"
+                style="@style/Button.Small"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:layout_marginEnd="8dp"
-                android:layout_weight="0"
-                android:text="Remove"
-                tools:ignore="HardcodedText" />
-
-            <Button
-                android:id="@+id/acceptButton"
-                style="@style/DefaultClickableButton"
-                android:layout_marginStart="8dp"
-                android:layout_marginEnd="8dp"
-                android:layout_weight="0"
-                android:text="Accept"
-                android:visibility="gone"
-                tools:ignore="HardcodedText" />
+                android:text="@string/decline"
+                android:textColor="@color/ink_soft"
+                app:backgroundTint="@color/line" />
         </LinearLayout>
-
     </LinearLayout>
-</androidx.cardview.widget.CardView>
+
+    <Button
+        android:id="@+id/remove"
+        style="@style/Button.Small"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:text="@string/remove"
+        android:textColor="@color/ink_soft"
+        app:backgroundTint="@color/line" />
+</LinearLayout>

@@ -1,109 +1,75 @@
 package com.example.eventus.ui.screens.UserMainScreen;
 
-import android.app.Activity;
-import android.content.Intent;
 import android.os.Bundle;
-import android.view.LayoutInflater;
 import android.view.View;
-import android.view.ViewGroup;
-import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
+import androidx.lifecycle.ViewModelProvider;
 
 import com.example.eventus.R;
-import com.example.eventus.data.model.LoggedInUser;
+import com.example.eventus.data.Load;
+import com.example.eventus.data.Session;
 import com.example.eventus.data.model.UserEventDisplay;
-import com.example.eventus.ui.screens.UserEvents.EventListFragment;
+import com.example.eventus.databinding.FragmentUserEventsBinding;
+import com.example.eventus.ui.recycleViews.EventAdapter;
+import com.example.eventus.ui.screens.EventDetails.EventDetailsActivity;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.Date;
+import java.util.Collections;
 import java.util.List;
+import java.util.stream.Collectors;
 
+/** The events of the user: what comes next, and what ended. A participant can rate what ended. */
 public class UserEventsFragment extends Fragment {
-
-    private UserMainActivity holder;
-    private final List<UserEventDisplay> upcomingEventsList = new ArrayList<>();
-    private final List<UserEventDisplay> pastEventsList = new ArrayList<>();
-
-    private EventListFragment pastEventsListFragment;
-    private EventListFragment upcomingEventsFragment;
+    private FragmentUserEventsBinding binding;
+    private MainViewModel model;
+    private EventAdapter adapter;
 
     public UserEventsFragment() {
-    }
-
-    public UserEventsFragment(UserMainActivity holder) {
-        this.holder = holder;
-    }
-
-    @Override
-    public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
-        return inflater.inflate(R.layout.fragment_user_events, container, false);
+        super(R.layout.fragment_user_events);
     }
 
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
-        super.onViewCreated(view, savedInstanceState);
+        binding = FragmentUserEventsBinding.bind(view);
+        model = new ViewModelProvider(requireActivity()).get(MainViewModel.class);
+        adapter = new EventAdapter(event -> EventDetailsActivity.open(requireContext(), event.getId()));
+        binding.list.setAdapter(adapter);
+        model.myEvents().observe(getViewLifecycleOwner(), this::show);
+    }
 
-        if (this.holder.getUserEvents() == null) {
-            this.holder.loadEvents();
+    private void show(Load<List<UserEventDisplay>> load) {
+        boolean organizer = Session.user().isOrganizer();
+        binding.list.setVisibility(load.data == null ? View.GONE : View.VISIBLE);
+        binding.subtitle.setText("");
+        if (load.isLoading()) {
+            binding.state.showLoading();
+            return;
         }
-
-
-        upcomingEventsList.clear();
-        pastEventsList.clear();
-        Date currentDate = new Date();
-        for (UserEventDisplay event : this.holder.getUserEvents()) {
-            if (event.getDate().after(currentDate)) {
-                upcomingEventsList.add(event);
-            } else {
-                pastEventsList.add(event);
-            }
+        if (load.data == null) {
+            binding.state.showError(load.error, model::refresh);
+            return;
         }
-        upcomingEventsList.sort(Comparator.comparing(UserEventDisplay::getDate));
-        pastEventsList.sort(Comparator.comparing(UserEventDisplay::getDate));
+        List<UserEventDisplay> upcoming = load.data.stream().filter(event -> !event.hasEnded()).collect(Collectors.toList());
+        List<UserEventDisplay> past = load.data.stream().filter(event -> event.hasEnded() && event.isGoing()).collect(Collectors.toList());
+        Collections.reverse(past);
 
-        if (pastEventsList.isEmpty()){
-            // Remove past events and extend upcoming events
-            getView().findViewById(R.id.pastEventsAppBar).setVisibility(View.GONE);
-            ViewGroup.LayoutParams layoutParams = getView().findViewById(R.id.upcomingEventsList).getLayoutParams();
-            layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT;
-            getView().findViewById(R.id.upcomingEventsList).setLayoutParams(layoutParams);
-        } else if (!this.holder.getUser().getUser_type().equals("Organizer")){
-            // Change the past event title to "Waiting for rating"
-            ((TextView) getView().findViewById(R.id.pastEventsAppBar).findViewById(R.id.title)).setText("Waiting for Rating");
+        if (upcoming.isEmpty() && past.isEmpty()) {
+            binding.state.showEmpty(R.string.my_events_empty_title,
+                    organizer ? R.string.my_events_empty_organizer : R.string.my_events_empty_participant);
+        } else {
+            binding.state.hide();
+            binding.subtitle.setText(getResources().getQuantityString(R.plurals.upcoming_count, upcoming.size(), upcoming.size()));
         }
-
-        upcomingEventsFragment = new EventListFragment(this.holder.getUser(), upcomingEventsList);
-        getChildFragmentManager().beginTransaction()
-                .setReorderingAllowed(true)
-                .replace(R.id.upcomingEventsList, upcomingEventsFragment)
-                .commit();
-
-        pastEventsListFragment = new EventListFragment(this.holder.getUser(), pastEventsList);
-        getChildFragmentManager().beginTransaction()
-                .setReorderingAllowed(true)
-                .replace(R.id.pastEventsList, pastEventsListFragment)
-                .commit();
+        adapter.show(new EventAdapter.Rows()
+                .section(getString(R.string.coming_up), upcoming)
+                .section(getString(organizer ? R.string.past_events : R.string.rate_these), past), false);
     }
 
     @Override
-    public void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == R.id.showMoreDetails) {
-            if (resultCode == Activity.RESULT_OK && data != null && data.getExtras() != null) {
-                LoggedInUser newUser = (LoggedInUser) data.getExtras().getSerializable("user");
-                if (newUser != null && !newUser.getEvents().equals(this.holder.getUser().getEvents())) {
-                    this.holder.setUser(newUser);
-                    this.holder.loadEvents();
-                }
-                this.holder.update(R.id.myevents);
-            } else if (resultCode == Activity.RESULT_CANCELED) {
-                Toast.makeText(requireContext(), "An error has occurred", Toast.LENGTH_LONG).show();
-            }
-        }
+    public void onDestroyView() {
+        super.onDestroyView();
+        binding = null;
     }
 }

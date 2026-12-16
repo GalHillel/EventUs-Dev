@@ -1,11 +1,16 @@
 package com.example.eventus.data.model;
 
+import androidx.annotation.NonNull;
+
 import java.io.Serializable;
-import java.util.Objects;
 
 public class UserDisplay implements Serializable {
+    public static final String ORGANIZER = "Organizer";
+    public static final String PARTICIPANT = "Participant";
+
     protected String _id;
-    protected String name, user_type;
+    protected String name;
+    protected String user_type;
     protected String profile_pic;
 
     public String get_id() {
@@ -16,33 +21,13 @@ public class UserDisplay implements Serializable {
         return name;
     }
 
-    public String getUser_type() {
-        return user_type;
+    public boolean isOrganizer() {
+        return ORGANIZER.equals(user_type);
     }
 
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    @Override
-    public boolean equals(Object o) {
-        if (this == o) return true;
-        if (o == null || !o.getClass().isAssignableFrom(getClass())) return false;
-        UserDisplay that = (UserDisplay) o;
-        return Objects.equals(_id, that._id);
-    }
-
+    /** Empty when the user has no picture. */
+    @NonNull
     public String getProfile_pic() {
-        return profile_pic;
+        return profile_pic == null ? "" : profile_pic;
     }
-
-    public void setProfile_pic(String s) {
-        this.profile_pic = s;
-    }
-
-    @Override
-    public int hashCode() {
-        return Objects.hash(_id);
-    }
-
 }

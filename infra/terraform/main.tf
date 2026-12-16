@@ -29,6 +29,17 @@ resource "kubernetes_secret_v1" "mongodb" {
   }
 }
 
+resource "kubernetes_secret_v1" "api" {
+  metadata {
+    name      = "eventus-api-secrets"
+    namespace = kubernetes_namespace_v1.app.metadata[0].name
+  }
+
+  data = {
+    JWT_SECRET = var.jwt_secret
+  }
+}
+
 resource "kubernetes_service_v1" "mongodb" {
   metadata {
     name      = "mongodb"
@@ -101,8 +112,7 @@ resource "kubernetes_config_map_v1" "app" {
   }
 
   data = {
-    SERVICE_NAME     = "eventus-api"
-    CHAOS_ERROR_RATE = "0"
+    SERVICE_NAME = "eventus-api"
   }
 }
 
@@ -151,6 +161,16 @@ resource "kubernetes_deployment_v1" "api" {
               secret_key_ref {
                 name = kubernetes_secret_v1.mongodb.metadata[0].name
                 key  = "MONGODB_URI"
+              }
+            }
+          }
+
+          env {
+            name = "JWT_SECRET"
+            value_from {
+              secret_key_ref {
+                name = kubernetes_secret_v1.api.metadata[0].name
+                key  = "JWT_SECRET"
               }
             }
           }
@@ -491,8 +511,7 @@ locals {
       index = "${local.log_index}-%%{+yyyy.MM.dd}"
     }
 
-    "setup.template.name"    = local.log_index
-    "setup.template.pattern" = "${local.log_index}-*"
+    "setup.template.enabled" = false
     "setup.ilm.enabled"      = false
   })
 }

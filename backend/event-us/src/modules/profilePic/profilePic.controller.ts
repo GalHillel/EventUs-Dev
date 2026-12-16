@@ -1,36 +1,41 @@
-import { Controller, Post, Body, Get, UseInterceptors, UploadedFile, ParseFilePipeBuilder, HttpStatus, UploadedFiles, Param, Response, Req } from '@nestjs/common';
-import { ProfilePicService } from './profilePic.service';
-import { Response as Res } from 'express';
-import { CreateProfilePicDto } from '../dto/profilePic.dto';
-import { ProfilePic } from './profilePic.model';
-import { FileFieldsInterceptor, FileInterceptor } from '@nestjs/platform-express';
-//import { string } from '../dto/id.dto';
-import { Multer } from 'multer';
+import {
+  BadRequestException,
+  Controller,
+  Get,
+  Param,
+  Post,
+  StreamableFile,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
 
+import { ObjectIdPipe } from '../../common/object-id.pipe';
+import { ProfilePicService, imageType } from './profilePic.service';
+
+const MAX_BYTES = 1024 * 1024;
+
+@ApiTags('profile pictures')
 @Controller('profilepics')
 export class ProfilePicController {
   constructor(private readonly profilePicService: ProfilePicService) {}
 
-  @Get()
-  async findAllProfilePics(): Promise<ProfilePic[]> {
-    return this.profilePicService.findAllProfilePics();
-  }
-
+  /** Returns the id to save with PATCH /users/:id/edit. */
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({ schema: { type: 'object', properties: { icon: { type: 'string', format: 'binary' } } } })
   @Post()
-  @UseInterceptors(FileFieldsInterceptor([
-    { name: 'icon', maxCount: 1 },
-  ]))
-  async uploadProfilePicture(@UploadedFiles() files: { _id?: Multer.File, icon?: Multer.File[] }) : Promise<String>{
-    var params : {'icon':Buffer} = {'icon':files.icon[0].buffer} 
-    return (await this.profilePicService.createProfilePic(params)).id;   
+  @UseInterceptors(FileInterceptor('icon', { limits: { fileSize: MAX_BYTES, files: 1 } }))
+  async upload(@UploadedFile() file?: Express.Multer.File): Promise<string> {
+    if (!file) {
+      throw new BadRequestException('Send the picture in the field "icon"');
+    }
+    return this.profilePicService.create(file.buffer);
   }
 
   @Get(':id')
-  async getProfilePic(@Param('id') id: string, @Response() res: Res) {
-    // Retrieve the image data (base64 encoded) from your profilePicService
-    const imageData = await this.profilePicService.getDecodedIcon(id);
-    res.header('Content-Type', 'image/png');
-    res.send(Buffer.from(imageData, 'base64'));
+  async download(@Param('id', ObjectIdPipe) id: string): Promise<StreamableFile> {
+    const icon = await this.profilePicService.getIcon(id);
+    return new StreamableFile(icon, { type: imageType(icon) });
   }
-  // Implement other CRUD endpoints as needed
 }

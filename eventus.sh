@@ -4,7 +4,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 NS=eventus
 DEPLOY=eventus-api
-BASE=${BASE:-http://localhost}
+NODE_IP=$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}' 2>/dev/null | awk '{print $1}' || true)
+BASE=${BASE:-http://${NODE_IP:-localhost}}
 
 usage() {
   cat <<'USAGE'
@@ -21,23 +22,34 @@ usage: ./eventus.sh <command>
 USAGE
 }
 
+# The same commands in a Deep working copy and in a Git one.
+vcs() {
+  if [ -d "${ROOT}/.deep" ]; then (cd "${ROOT}" && deep "$@"); else GIT_EDITOR=true git -C "${ROOT}" "$@"; fi
+}
+
+push_branch() {
+  vcs push origin "$(vcs branch | sed -n 's/^\* //p')"
+}
+
 kb() {
   kubectl -n observability exec -i deployment/kibana -- curl -s -o /dev/stdout -w '\n%{http_code}' "$@"
 }
 
 es_count() {
-  kubectl -n observability exec -i statefulset/elasticsearch -- \
+  kubectl -n observability exec -i -c elasticsearch statefulset/elasticsearch -- \
     curl -s -XPOST "localhost:9200/eventus-logs-*/_count" -H 'Content-Type: application/json' -d @- <<< "$1" |
     grep -o '"count":[0-9]*' | cut -d: -f2
 }
 
 cmd_up() {
   : "${DOCKER_USER:?set DOCKER_USER to your Docker Hub account}"
+  command -v ansible-playbook >/dev/null || { echo "install ansible first: sudo apt-get install -y ansible && ansible-galaxy collection install ansible.posix" >&2; exit 1; }
 
-  ansible-playbook -i "${ROOT}/infra/ansible/inventory.ini" "${ROOT}/infra/ansible/site.yml"
+  local become=(); sudo -n true 2>/dev/null || become=(--ask-become-pass)
+  ansible-playbook "${become[@]}" -i "${ROOT}/infra/ansible/inventory.ini" "${ROOT}/infra/ansible/site.yml"
 
   local sha
-  sha=$(git -C "${ROOT}" rev-parse --short HEAD)
+  sha=$(vcs log --oneline -n 1 | cut -d" " -f1)
   docker build --build-arg "APP_VERSION=${sha}" -t "${DOCKER_USER}/eventus-api:seed" "${ROOT}/backend/event-us"
   docker push "${DOCKER_USER}/eventus-api:seed"
   docker build -t "${DOCKER_USER}/eventus-healer:1.0.0" "${ROOT}/infra/healer"
@@ -45,7 +57,7 @@ cmd_up() {
 
   cd "${ROOT}/infra/terraform"
   if [ ! -f terraform.tfvars ]; then
-    sed "s|galhillel|${DOCKER_USER}|g; s|CHANGE_ME_BEFORE_APPLY|$(openssl rand -hex 16)|" \
+    sed "s|galhillel|${DOCKER_USER}|g; s|CHANGE_ME_BEFORE_APPLY|$(openssl rand -hex 16)|; s|CHANGE_ME_TOO_BEFORE_APPLY|$(openssl rand -hex 32)|" \
       terraform.tfvars.example > terraform.tfvars
   fi
   terraform init
@@ -128,8 +140,8 @@ cmd_status() {
   kubectl -n platform get cronjob,jobs --no-headers
   echo
   echo "image   $(kubectl -n ${NS} get deploy ${DEPLOY} -o jsonpath='{.spec.template.spec.containers[0].image}')"
-  echo "ready   $(curl -s -o /dev/null -w '%{http_code}' ${BASE}/health/ready)"
-  echo "chaos   $(curl -s ${BASE}/chaos/status)"
+  echo "ready   $(curl -s -o /dev/null -w '%{http_code}' "${BASE}/health/ready")"
+  echo "chaos   $(curl -s "${BASE}/chaos/status")"
   echo
   kubectl -n "${NS}" rollout history "deployment/${DEPLOY}"
   echo
@@ -140,12 +152,17 @@ cmd_status() {
 }
 
 cmd_traffic() {
-  local paths=("/events/search?name=Wedding" "/events/search?location=TelAviv" "/users/search?name=gal" /messages/search)
-  local ok=0 err=0
+  local paths=("/events/search" "/events/search?q=jazz" "/events/search?q=harbor" "/users/search?name=maya")
+  local ok=0 err=0 body token
+  # Searching needs an account. A new one for each run keeps this independent of the data in the cluster.
+  body="{\"name\":\"Traffic\",\"email\":\"traffic-$(date +%s)@example.com\",\"password\":\"$(openssl rand -hex 12)\",\"user_type\":\"Participant\"}"
+  token=$(curl -sf --retry 5 --retry-all-errors -H 'Content-Type: application/json' -d "${body}" "${BASE}/users/register" |
+    grep -o '"token":"[^"]*"' | cut -d'"' -f4)
+  [ -n "${token}" ] || { echo "cannot sign up at ${BASE}" >&2; exit 1; }
   trap 'printf "\n\nok=%s err=%s\n" "${ok}" "${err}"; exit 0' INT
   echo "sending traffic to ${BASE}, Ctrl+C to stop"
   while true; do
-    code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "${BASE}${paths[$((RANDOM % ${#paths[@]}))]}")
+    code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 -H "Authorization: Bearer ${token}" "${BASE}${paths[$((RANDOM % ${#paths[@]}))]}")
     if [ "${code}" -ge 500 ] 2>/dev/null; then
       err=$((err + 1)); printf '\033[31m%s\033[0m ' "${code}"
     else
@@ -158,15 +175,16 @@ cmd_traffic() {
 cmd_break() {
   local file="${ROOT}/backend/event-us/src/common/platform.ts"
   sed -i "s/^const DEFAULT_ERROR_RATE = .*/const DEFAULT_ERROR_RATE = ${RATE:-0.45};/" "${file}"
-  git -C "${ROOT}" --no-pager diff --unified=1 -- "${file}"
-  git -C "${ROOT}" commit -am "feat: new caching layer for event search"
-  git -C "${ROOT}" push origin "$(git -C "${ROOT}" rev-parse --abbrev-ref HEAD)"
+  vcs diff | cat
+  vcs add "${file}"
+  vcs commit -m "feat: new caching layer for event search"
+  push_branch
   echo "pushed, jenkins picks it up within two minutes"
 }
 
 cmd_reset() {
-  git -C "${ROOT}" revert --no-edit HEAD
-  git -C "${ROOT}" push origin "$(git -C "${ROOT}" rev-parse --abbrev-ref HEAD)"
+  vcs revert HEAD
+  push_branch
   kubectl -n "${NS}" annotate "deployment/${DEPLOY}" eventus.io/last-rollback- 2>/dev/null || true
   kubectl -n platform delete jobs --all 2>/dev/null || true
   echo "reverted and cleared the cooldown"

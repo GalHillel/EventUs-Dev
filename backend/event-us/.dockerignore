@@ -7,7 +7,7 @@ coverage
 .idea
 *.log
 test
-src/test.py
-src/testimg.png
 Dockerfile
 .dockerignore
+
+.env

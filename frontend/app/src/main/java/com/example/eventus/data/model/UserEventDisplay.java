@@ -3,67 +3,76 @@ package com.example.eventus.data.model;
 import java.io.Serializable;
 import java.util.Date;
 
-public class UserEventDisplay implements Serializable, Comparable<UserEventDisplay> {
-    protected String _id, name, location;
+/** One event in a list. */
+public class UserEventDisplay implements Serializable {
+    protected String _id;
+    protected String name;
+    protected String location;
+    protected String creator_id;
+    protected String creator_name;
     protected Date date;
     protected boolean isPrivate;
     protected float rating;
     protected int num_ratings;
-
-    public UserEventDisplay(String _id, String name, Date date, String location) {
-        this._id = _id;
-        this.name = name;
-        this.date = date;
-        this.location = location;
-        this.isPrivate = false;
-    }
-
-    public String getEventName() {
-        return this.name;
-    }
-
-    public Date getDate() {
-        return this.date;
-    }
-
-    public String getLocation() {
-        return this.location;
-    }
+    protected int going;
+    protected int pending;
+    protected Boolean accepted;
 
     public String getId() {
-        return this._id;
+        return _id;
     }
 
     public String getName() {
-        return this.name;
+        return name;
     }
 
-    public boolean getIsPrivate() {
-        return this.isPrivate;
+    public String getLocation() {
+        return location;
     }
 
-    public void setDate(Date date) {
-        this.date = date;
+    public String getCreatorId() {
+        return creator_id;
     }
 
-    public void setLocation(String location) {
-        this.location = location;
+    public String getCreatorName() {
+        return creator_name;
     }
 
-    public void setName(String name) {
-        this.name = name;
+    public Date getDate() {
+        return date;
+    }
+
+    public boolean isPrivate() {
+        return isPrivate;
     }
 
     public float getRating() {
         return rating;
     }
 
-    public int getNum_rating() {
+    public int getRatingCount() {
         return num_ratings;
     }
 
-    @Override
-    public int compareTo(UserEventDisplay other) {
-        return this.date.compareTo(other.date);
+    /** Guests, without the organizer. */
+    public int getGoing() {
+        return going;
+    }
+
+    /** Requests that wait for an answer. Only the organizer gets a number other than 0. */
+    public int getPending() {
+        return pending;
+    }
+
+    public boolean isGoing() {
+        return Boolean.TRUE.equals(accepted);
+    }
+
+    public boolean isWaiting() {
+        return Boolean.FALSE.equals(accepted);
+    }
+
+    public boolean hasEnded() {
+        return !date.after(new Date());
     }
 }

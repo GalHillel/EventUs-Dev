@@ -2,40 +2,19 @@ import {
   Controller,
   Get,
   InternalServerErrorException,
-  LoggerService,
+  NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { InjectConnection } from '@nestjs/mongoose';
 import { NextFunction, Request, Response } from 'express';
-import { Connection } from 'mongoose';
+import { Connection, ConnectionStates } from 'mongoose';
 
-const SERVICE = process.env.SERVICE_NAME || 'eventus-api';
-const VERSION = process.env.APP_VERSION || 'dev';
+import { Public } from './auth';
+import { VERSION, log } from './log';
+
 const HEALTH_PATHS = ['/health/live', '/health/ready'];
 const DEFAULT_ERROR_RATE = 0;
-
-export function log(level: string, msg: string, extra: Record<string, unknown> = {}) {
-  const line = { time: new Date().toISOString(), level, service: SERVICE, version: VERSION, msg, ...extra };
-  process.stdout.write(`${JSON.stringify(line)}\n`);
-}
-
-export class JsonLogger implements LoggerService {
-  log(m: unknown, context?: string) {
-    log('info', String(m), { context });
-  }
-  error(m: unknown, stack?: string, context?: string) {
-    log('error', String(m), { context, stack });
-  }
-  warn(m: unknown, context?: string) {
-    log('warn', String(m), { context });
-  }
-  debug(m: unknown, context?: string) {
-    log('debug', String(m), { context });
-  }
-  verbose(m: unknown, context?: string) {
-    log('debug', String(m), { context });
-  }
-}
+const ERROR_RATE = Number.parseFloat(process.env.CHAOS_ERROR_RATE ?? String(DEFAULT_ERROR_RATE));
 
 export function requestLog(req: Request, res: Response, next: NextFunction) {
   const start = process.hrtime.bigint();
@@ -55,15 +34,15 @@ export function requestLog(req: Request, res: Response, next: NextFunction) {
 }
 
 export function chaos(req: Request, res: Response, next: NextFunction) {
-  const rate = Number.parseFloat(process.env.CHAOS_ERROR_RATE ?? String(DEFAULT_ERROR_RATE));
   const path = req.originalUrl.split('?')[0];
-  if (!rate || HEALTH_PATHS.includes(path) || Math.random() >= rate) {
+  if (!ERROR_RATE || HEALTH_PATHS.includes(path) || Math.random() >= ERROR_RATE) {
     next();
     return;
   }
   res.status(500).json({ statusCode: 500, message: 'Internal Server Error', error: 'chaos' });
 }
 
+@Public()
 @Controller()
 export class PlatformController {
   constructor(@InjectConnection() private readonly connection: Connection) {}
@@ -76,7 +55,7 @@ export class PlatformController {
   @Get('health/ready')
   ready() {
     const state = this.connection.readyState;
-    if (state !== 1) {
+    if (state !== ConnectionStates.connected) {
       throw new ServiceUnavailableException({ status: 'not-ready', mongo: state });
     }
     return { status: 'ok', mongo: 'connected', version: VERSION };
@@ -85,7 +64,7 @@ export class PlatformController {
   @Get('chaos/status')
   status() {
     return {
-      errorRate: Number.parseFloat(process.env.CHAOS_ERROR_RATE || '0'),
+      errorRate: ERROR_RATE,
       version: VERSION,
       pod: process.env.POD_NAME || 'local',
     };
@@ -93,6 +72,10 @@ export class PlatformController {
 
   @Get('chaos/boom')
   boom(): never {
+    // Closed by default: anyone could use it to push the error rate up and trigger a rollback.
+    if (process.env.CHAOS_ENDPOINT !== 'on') {
+      throw new NotFoundException();
+    }
     throw new InternalServerErrorException('deliberate failure');
   }
 }

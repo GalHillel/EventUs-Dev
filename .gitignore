@@ -1,75 +1,40 @@
-# Gradle files
+# Android and Gradle
 .gradle/
 build/
-
-# Local configuration file (sdk path, etc)
 local.properties
-
-# Log/OS Files
-*.log
-
-# Android Studio generated files and folders
-captures/
-.externalNativeBuild/
-.cxx/
 *.apk
-output.json
-
-# IntelliJ
-*.iml
-.idea/
-
-# Keystore files
+*.aab
 *.jks
 *.keystore
-
-# Google Services (e.g. APIs or Firebase)
-google-services.json
-
-# Android Profiling
 *.hprof
+.cxx/
+captures/
 
+# Node
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
 
-# ts gitignore
+# Python
+__pycache__/
 
-# compiled output
-/dist
-/node_modules
-
-# Logs
-logs
-*.log
-npm-debug.log*
-pnpm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-lerna-debug.log*
-
-# OS
+# Editors and systems
+.idea/
+*.iml
+.vscode/
 .DS_Store
+*.log
 
-# Tests
-/coverage
-/.nyc_output
-
-# IDEs and editors
-/.idea
-.project
-.classpath
-.c9/
-*.launch
-.settings/
-*.sublime-workspace
-
-# IDE - VSCode
-.vscode/*
-!.vscode/settings.json
-!.vscode/tasks.json
-!.vscode/launch.json
-!.vscode/extensions.json
-
-
-frontend/app/src/main/java/com/example/appExample/
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+kubeconfig
+*.kubeconfig
+infra/jenkins/kubeconfig-jenkins.yaml
+infra/ansible/.vault_pass
+infra/ansible/*.retry
 
 # Terraform
 infra/terraform/.terraform/
@@ -79,21 +44,3 @@ infra/terraform/*.tfstate.*
 infra/terraform/*.tfvars
 !infra/terraform/*.tfvars.example
 infra/terraform/crash.log
-infra/terraform/.terraform.tfstate.lock.info
-
-# Ansible
-infra/ansible/*.retry
-infra/ansible/.vault_pass
-
-# Jenkins
-infra/jenkins/kubeconfig-jenkins.yaml
-
-# Kubernetes and local secrets
-kubeconfig
-*.kubeconfig
-.env
-.env.*
-!.env.example
-
-# transfer leftovers
-_to_delete/

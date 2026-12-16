@@ -1,0 +1,30 @@
+# Local development: docker compose up --build
+services:
+  mongo:
+    image: mongo:7.0
+    # Only for this computer: the end-to-end tests and mongosh use it.
+    ports:
+      - '127.0.0.1:27017:27017'
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: mongosh --quiet --eval "db.adminCommand('ping').ok"
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build: backend/event-us
+    # Fills an empty database with demo data, then starts. Existing data stays.
+    command: sh -c "node dist/seed.js && node dist/main.js"
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/EventUs
+      JWT_SECRET: ${JWT_SECRET:-local-development-only}
+    ports:
+      - '127.0.0.1:3000:3000'
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+volumes:
+  mongo-data:

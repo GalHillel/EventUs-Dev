@@ -1,45 +1,23 @@
 package com.example.eventus.data.model;
 
-import java.util.Date;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
 import java.util.HashMap;
-import java.util.Map;
 
+/** An event with everything its page shows. */
 public class UserEvent extends UserEventDisplay {
+    private String description;
+    private HashMap<String, Boolean> attendents;
 
-    protected String creator_id, description;
-
-    protected Map<String, Boolean> attendents;
-
-
-    public UserEvent(String _id, String creator_id, String name, String location, String description, Date date) {
-        super(_id, name, date, location);
-
-        this.creator_id = creator_id;
-
-        this.description = description;
-
-        this.attendents = new HashMap<>();
-        this.rating = 0;
-        this.num_ratings = 0;
-
-    }
-
+    @NonNull
     public String getDescription() {
-        return this.description;
+        return description == null ? "" : description;
     }
 
-    public Map<String, Boolean> getAttendents() {
-        return this.attendents;
+    /** @return true if accepted, false if the request waits for an answer, null if not in the event */
+    @Nullable
+    public Boolean statusOf(String userId) {
+        return attendents.get(userId);
     }
-
-    public String getCreator_id() {
-        return this.creator_id;
-    }
-
-
-    public void setDescription(String description) {
-        this.description = description;
-    }
-
-
 }

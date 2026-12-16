@@ -1,100 +1,70 @@
 package com.example.eventus.ui.recycleViews;
 
-
-import android.graphics.PorterDuff;
-import android.graphics.Typeface;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ImageView;
-import android.widget.LinearLayout;
-import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.core.content.res.ResourcesCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.eventus.R;
+import com.example.eventus.data.model.UserDisplay;
 import com.example.eventus.data.model.UserMessageDisplay;
+import com.example.eventus.databinding.ItemMessageBinding;
+import com.example.eventus.ui.common.Avatars;
+import com.example.eventus.ui.common.Dates;
 
+import java.util.Collections;
+import java.util.Date;
 import java.util.List;
-import java.util.Map;
+import java.util.function.Consumer;
 
-public class MessageAdaptor extends RecyclerView.Adapter<MessageAdaptor.MessageViewHolder> {
+public class MessageAdaptor extends RecyclerView.Adapter<MessageAdaptor.MessageHolder> {
+    private final Consumer<UserMessageDisplay> onClick;
+    private List<UserMessageDisplay> messages = Collections.emptyList();
 
-
-    public interface onMessageClickListener {
-        void onMessageClick(UserMessageDisplay messageClicked);
+    public MessageAdaptor(Consumer<UserMessageDisplay> onClick) {
+        this.onClick = onClick;
     }
 
-    private final List<UserMessageDisplay> messageList;
-    private final Map<String, Boolean> userRead;
-    private onMessageClickListener listener;
-
-    public MessageAdaptor(List<UserMessageDisplay> messageList, Map<String, Boolean> userRead) {
-        this.messageList = messageList;
-        this.userRead = userRead;
-    }
-
-    @NonNull
-    @Override
-    public MessageViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        View view = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_message, parent, false);
-        return new MessageViewHolder(view);
-    }
-
-    @Override
-    public void onBindViewHolder(@NonNull MessageViewHolder holder, int position) {
-
-        UserMessageDisplay msg = messageList.get(position);
-        boolean hasRead = userRead.containsKey(msg.get_id()) && Boolean.TRUE.equals(userRead.get(msg.get_id()));
-
-        holder.userMessageTitleView.setText(msg.getTitle());
-        holder.userMessageDateView.setText(msg.getDateString());
-        holder.userMessageSenderView.setText("from: " + msg.getSenderName());
-        if (hasRead) {
-            holder.userMessageItem.setBackgroundResource(R.drawable.bg_read_message);
-            holder.userMessageItem.setBackgroundTintMode(PorterDuff.Mode.ADD);
-            holder.userMessageSenderView.setTypeface(null, Typeface.NORMAL);
-            holder.userMessageDateView.setTypeface(null, Typeface.NORMAL);
-            holder.userMessageTitleView.setTypeface(null, Typeface.NORMAL);
-        } else {
-            holder.userMessageItem.setBackgroundResource(R.drawable.bg_unread_message);
-            holder.userMessageItem.setBackgroundTintMode(PorterDuff.Mode.CLEAR);
-            holder.userMessageSenderView.setTypeface(null, Typeface.BOLD);
-            holder.userMessageDateView.setTypeface(null, Typeface.BOLD);
-            holder.userMessageTitleView.setTypeface(null, Typeface.BOLD);
-        }
-
-        holder.userMessageItem.setOnClickListener(v -> {
-            // Notify the listener that the button was clicked
-            if (listener != null) {
-                listener.onMessageClick(msg);
-            }
-        });
-    }
-
-    public void setOnMessageClickListener(onMessageClickListener listener) {
-        this.listener = listener;
+    public void show(List<UserMessageDisplay> newMessages) {
+        messages = newMessages;
+        notifyDataSetChanged();
     }
 
     @Override
     public int getItemCount() {
-        return messageList.size();
+        return messages.size();
     }
 
-    static class MessageViewHolder extends RecyclerView.ViewHolder {
-        TextView userMessageTitleView;
-        TextView userMessageDateView;
-        TextView userMessageSenderView;
-        LinearLayout userMessageItem;
+    @NonNull
+    @Override
+    public MessageHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        return new MessageHolder(ItemMessageBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false));
+    }
 
+    @Override
+    public void onBindViewHolder(@NonNull MessageHolder holder, int position) {
+        UserMessageDisplay message = messages.get(position);
+        ItemMessageBinding row = holder.binding;
+        UserDisplay sender = message.getSender();
+        Avatars.show(row.avatar, message.getSenderName(), sender == null ? "" : sender.getProfile_pic());
+        row.sender.setText(message.getSenderName());
+        row.date.setText(Dates.ago(message.getDate(), new Date()));
+        row.title.setText(message.getTitle());
+        row.title.setTypeface(ResourcesCompat.getFont(row.title.getContext(), message.isRead() ? R.font.figtree_regular : R.font.figtree_bold));
+        row.title.setTextColor(row.title.getContext().getColor(message.isRead() ? R.color.ink_soft : R.color.ink));
+        row.unread.setVisibility(message.isRead() ? View.INVISIBLE : View.VISIBLE);
+        row.row.setOnClickListener(v -> onClick.accept(message));
+    }
 
-        public MessageViewHolder(@NonNull View itemView) {
-            super(itemView);
-            userMessageTitleView = itemView.findViewById(R.id.userMessageTitleTextView);
-            userMessageDateView = itemView.findViewById(R.id.userMessageDateTextView);
-            userMessageSenderView = itemView.findViewById(R.id.userMessageSenderTextView);
-            userMessageItem = itemView.findViewById(R.id.userMessageItem);
+    static class MessageHolder extends RecyclerView.ViewHolder {
+        final ItemMessageBinding binding;
+
+        MessageHolder(ItemMessageBinding binding) {
+            super(binding.getRoot());
+            this.binding = binding;
         }
     }
 }

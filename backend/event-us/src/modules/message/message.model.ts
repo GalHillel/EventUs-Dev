@@ -1,23 +1,26 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { Schema as MongoScheme } from "mongoose";
-import { Document } from 'mongoose';
-import { Schema as mongooseSchema } from "mongoose";
-//import { string } from '../dto/id.dto';
-
-
+import { HydratedDocument } from 'mongoose';
 
 @Schema()
-export class Message extends Document {
-    @Prop({ default: Date.now })
-    date_sent: Date;
-    @Prop({ default: "" })
-    title: string;
-    @Prop({ default: "" })
-    content: string;
-    @Prop({ required: true })
-    receiver_ids: string[];
-    @Prop({ type: [{ type: String, ref: 'users' }], required:true})
-    sender_id: string;
+export class Message {
+  @Prop({ default: Date.now })
+  date_sent: Date;
+
+  @Prop({ required: true })
+  title: string;
+
+  @Prop({ required: true })
+  content: string;
+
+  @Prop({ type: [String], required: true })
+  receiver_ids: string[];
+
+  /** An array with one id. The Android client reads sender_id[0], so the shape stays. */
+  @Prop({ type: [{ type: String, ref: 'User' }], required: true })
+  sender_id: string[];
 }
-export const messageDisplayFields = "_id sender_id title"
+
+export type MessageDocument = HydratedDocument<Message>;
+
+export const messageDisplayFields = '_id sender_id title date_sent';
 export const MessageSchema = SchemaFactory.createForClass(Message);
