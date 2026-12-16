@@ -109,6 +109,7 @@ public class CreateEventFragment extends Fragment {
         MaterialTimePicker picker = new MaterialTimePicker.Builder()
                 .setTitleText(R.string.pick_time)
                 .setTimeFormat(TimeFormat.CLOCK_24H)
+                .setInputMode(MaterialTimePicker.INPUT_MODE_CLOCK)
                 .setHour(date == null ? 19 : day.get(Calendar.HOUR_OF_DAY))
                 .setMinute(date == null ? 0 : day.get(Calendar.MINUTE))
                 .build();

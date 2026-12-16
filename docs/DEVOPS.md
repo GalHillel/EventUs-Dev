@@ -1,4 +1,6 @@
-# EventUs on-premise platform
+# DevOps lab
+
+This lab ran on one machine with WSL2 in September 2026. The history keeps the deliberate bad release and its revert. Since then CI validates the Terraform files and the scripts on every change, but not a running cluster.
 
 Kubernetes restarts a pod that dies. It does not notice a pod that is alive, passes
 every probe, and answers half its requests with HTTP 500. This closes that gap: the
@@ -60,6 +62,8 @@ Thresholds live in the healer ConfigMap in `infra/terraform/main.tf`.
 
 ## Notes
 
+- `terraform.tfvars` holds the MongoDB password and the secret that signs sessions. `up` generates both. The two API
+  replicas share that secret, otherwise each would reject the sessions of the other.
 - Image tags are `<git-sha>-<build-number>`. `rollout undo` cannot swap images without
   unique tags, so `variables.tf` rejects `:latest`.
 - Terraform owns the deployment, Jenkins owns the tag. `ignore_changes` on the image

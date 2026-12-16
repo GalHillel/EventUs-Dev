@@ -1,6 +1,6 @@
 {
   "name": "event-us",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "EventUs API: accounts, events, join requests, ratings and messages",
   "author": "",
   "private": true,
